@@ -865,6 +865,22 @@ h2 {
   color: var(--sys-blue-on);
 }
 
+/* El rol (Origen/Destino) sólo se dibuja en los seleccionados, que ya están
+   llenos de azul. Con el estilo del badge —mismo azul de texto y de borde—
+   quedaba invisible, pero seguía sumando padding y borde al ancho de la
+   píldora: las seleccionadas salían infladas, el grupo no entraba en una fila
+   y se cortaba en dos, perdiendo las esquinas del extremo.
+
+   Como texto suelto hereda el color del chip (blanco en el seleccionado), se
+   lee, y no aporta el ancho del badge. */
+.env-list .env-role {
+  border: none;
+  padding: 0;
+  margin-left: 0.125rem;
+  color: inherit;
+  opacity: 0.8;
+}
+
 /* El grupo de servicios usa las mismas píldoras que los ambientes, y por lo
    mismo el mismo treatment segmentado. */
 .chip {
