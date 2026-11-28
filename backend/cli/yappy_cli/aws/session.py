@@ -9,7 +9,7 @@ import typer
 from yappy_library.adapters.aws_ini import aws_dir, read_ini, write_ini
 from yappy_library.adapters.aws_sso import login as sso_login
 from yappy_library.adapters.logging import die, info, success
-from yappy_library.adapters.processes import BaseCommand, _aws_cmd
+from yappy_library.adapters.processes import BaseCommand, _aws_cmd, aws_cli_endpoint_args
 from yappy_library.config import Config
 from ..deprecation import warn_deprecated
 
@@ -79,7 +79,7 @@ def mfa(
 
     info(f"Getting account ID from profile '{base_profile}'...")
     result = subprocess.run(
-        [*_aws_cmd(), "sts", "get-caller-identity",
+        [*_aws_cmd(), *aws_cli_endpoint_args(_cfg), "sts", "get-caller-identity",
          "--query", "Account", "--output", "text",
          "--profile", base_profile],
         capture_output=True, text=True, check=False,
@@ -92,7 +92,7 @@ def mfa(
     info(f"Requesting MFA session for {user} (valid 36h)...")
 
     result = subprocess.run(
-        [*_aws_cmd(), "sts", "get-session-token",
+        [*_aws_cmd(), *aws_cli_endpoint_args(_cfg), "sts", "get-session-token",
          "--serial-number", mfa_arn,
          "--token-code", token,
          "--duration-seconds", "129600",

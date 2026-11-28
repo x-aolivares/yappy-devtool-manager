@@ -18,13 +18,13 @@ def exec_aws(
     ),
 ):
     """Execute AWS CLI using the profile and region of the environment."""
-    from yappy_library.adapters.processes import _aws_cmd
+    from yappy_library.adapters.processes import _aws_cmd, aws_cli_endpoint_args
     from yappy_library.config import Config
     cfg = Config.with_env(env)
     profile = cfg.profile
     region = cfg.region
     info(f"Executing AWS CLI (profile={profile}, region={region})")
-    aws_invocation = [*_aws_cmd(), "--profile", profile, "--region", region]
+    aws_invocation = [*_aws_cmd(), *aws_cli_endpoint_args(cfg), "--profile", profile, "--region", region]
     full_cmd = aws_invocation + command
     info(f"$ {' '.join(full_cmd)}")
     try:

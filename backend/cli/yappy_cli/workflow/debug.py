@@ -10,7 +10,7 @@ from yappy_library.adapters.database.connection import open_db_tunnel
 from yappy_library.adapters.database.credentials import generate_token as _generate_token
 from yappy_library.adapters.database.credentials import write_local_env as _write_local_env
 from yappy_library.adapters.kafka.service import KafkaService, KafkaUnavailable
-from yappy_library.adapters.processes import BaseCommand, _aws_cmd
+from yappy_library.adapters.processes import BaseCommand, _aws_cmd, aws_cli_endpoint_args
 from yappy_library.config import Config, aws_port_of, win_to_posix
 from yappy_library.adapters.logging import die, info, success, warn
 from ..deprecation import warn_deprecated
@@ -30,7 +30,7 @@ class WorkflowCommand(BaseCommand):
     def _check_session(self) -> bool:
         cfg = Config()
         result = self.run(
-            [*_aws_cmd(), "sts", "get-caller-identity", "--profile", cfg.profile],
+            [*_aws_cmd(), *aws_cli_endpoint_args(cfg), "sts", "get-caller-identity", "--profile", cfg.profile],
             capture=True,
             check=False,
         )

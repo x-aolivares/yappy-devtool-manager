@@ -142,6 +142,7 @@ def _spawn_tunnel(
             region=cfg.require("AWS_REGION"),
             profile=cfg.profile,
             remote_host=remote_host,
+            cfg=cfg,
             quiet=True,
             log_file=tunnel_log_path(local_port),
             env=env,

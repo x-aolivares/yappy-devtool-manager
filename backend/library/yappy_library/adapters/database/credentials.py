@@ -11,12 +11,14 @@ import botocore.session
 
 from yappy_library.adapters.aws_errors import AwsSessionExpiredError, is_aws_session_error
 from yappy_library.adapters.file_io import file_lock, write_atomic
+from yappy_library.adapters.aws_clients import endpoint_for, resolved_aws_mode
 from yappy_library.adapters.processes import (
     ToolUnavailable,
     _aws_cmd,
     _resolved_aws_cli_mode,
+    aws_cli_endpoint_args,
 )
-from yappy_library.config import Config, aws_port_of
+from yappy_library.config import AWS_MODE_EMULATOR, Config, aws_port_of
 from yappy_library.adapters.logging import die, success, warn
 from yappy_library.paths import project_config_dir
 
@@ -56,6 +58,7 @@ def generate_token(cfg: Config) -> str:
     setting is that the app actually uses the CLI the developer chose.
     """
     args = [
+        *aws_cli_endpoint_args(cfg),
         "rds",
         "generate-db-auth-token",
         "--hostname",
@@ -94,7 +97,10 @@ def generate_token(cfg: Config) -> str:
 
     try:
         bc_session = botocore.session.Session(profile=cfg.profile)
-        rds = bc_session.create_client("rds", region_name=cfg.require("AWS_REGION"))
+        client_kwargs: dict[str, str] = {"region_name": cfg.require("AWS_REGION")}
+        if resolved_aws_mode(cfg) == AWS_MODE_EMULATOR:
+            client_kwargs["endpoint_url"] = endpoint_for(cfg) or ""
+        rds = bc_session.create_client("rds", **client_kwargs)
         token = rds.generate_db_auth_token(
             DBHostname=cfg.require("AWS_HOST"),
             Port=aws_port_of(cfg),

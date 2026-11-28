@@ -81,6 +81,30 @@ AWS_CLI_EMULATOR = "emulator"
 AWS_CLI_MODES = (AWS_CLI_NATIVE, AWS_CLI_EMULATOR)
 DEFAULT_AWS_CLI = AWS_CLI_NATIVE
 
+#: A dónde apunta AWS: el real de la oficina o el emulador local (Floci /
+#: LocalStack). Es una decisión de la máquina, no del ambiente remoto, por eso
+#: vive en `env.base` y cualquier `env.*` puede overridearla.
+AWS_MODE_REAL = "real"
+AWS_MODE_EMULATOR = "emulator"
+AWS_MODES = (AWS_MODE_REAL, AWS_MODE_EMULATOR)
+DEFAULT_AWS_MODE = AWS_MODE_REAL
+
+
+def aws_mode(cfg) -> str:
+    """Modo AWS elegido en el base profile, validado.
+
+    Un valor ausente o vacío vale `real`, así que una config anterior a esta
+    clave —y los dobles de test que sólo tienen `profile`/`region`— sigue
+    comportándose exactamente como antes. Aceptar `AWS_MODE` como atributo
+    además de `cfg.get()` es lo que permite usarla con esos dobles.
+    """
+    getter = getattr(cfg, "get", None)
+    raw = getter("AWS_MODE") if callable(getter) else getattr(cfg, "AWS_MODE", None)
+    value = str(raw or DEFAULT_AWS_MODE).strip().lower()
+    if value not in AWS_MODES:
+        raise ValueError(f"AWS_MODE inválido: {value!r}. Usá 'real' o 'emulator'.")
+    return value
+
 
 def aws_cli_mode(cfg) -> str:
     """Modo de AWS CLI elegido en el base profile.

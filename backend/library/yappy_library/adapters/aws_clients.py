@@ -23,6 +23,13 @@ import threading
 import time
 from typing import Any
 
+from yappy_library.adapters.logging import warn
+from yappy_library.config import (
+    AWS_MODE_EMULATOR,
+    DEFAULT_AWS_MODE,
+    aws_mode,
+)
+
 # TTL y no lru_cache: un cliente con un token SSO vencido puede quedar trabado
 # para siempre. Con TTL se regenera solo a los 15 minutos.
 CLIENT_TTL_SECONDS = 900
@@ -124,28 +131,45 @@ def get_client(service: str, profile: str, region: str, endpoint_url: str | None
     return cached if cached is not None else _build(key, key_lock)
 
 
-#: El endpoint de LocalStack, cuando el perfil lo es.
+#: El endpoint de los emuladores locales (Floci y LocalStack sirven en 4566).
 LOCALSTACK_ENDPOINT = "http://localhost:4566"
+
+
+def resolved_aws_mode(cfg) -> str:
+    """`aws_mode` con un valor mal escrito degradado a `real`.
+
+    La web no puede caerse porque alguien escribió `AWS_MODE=emulador`: el
+    comportamiento anterior era hablar con AWS real, y ése sigue siendo el
+    default seguro.
+    """
+    try:
+        return aws_mode(cfg)
+    except ValueError as exc:
+        warn(f"{exc} Se usa 'real'.")
+        return DEFAULT_AWS_MODE
 
 
 def endpoint_for(cfg) -> str | None:
     """El endpoint que hay que usar para un `Config`, si hay alguno.
 
-    El perfil `localstack` implica `http://localhost:4566` salvo que la config
-    diga otra cosa: es el único servicio donde el endpoint no viene explícito.
+    `AWS_MODE=emulator` implica `localhost:4566` salvo que la config diga otra
+    cosa. En modo `real`, un `AWS_ENDPOINT_URL` explícito se respeta y el perfil
+    `localstack` sigue implicando el endpoint por retrocompatibilidad.
 
-    Vive acá y no en el que lo consume, porque lo consumen dos —el cliente y el
-    calentador— y cada uno con su copia el endpoint de LocalStack era una
-    constante que podía divergir sin que nadie lo notara.
+    Vive acá y no en el que lo consume, porque lo consumen tres —el cliente, el
+    calentador y la CLI— y cada uno con su copia el endpoint era una constante
+    que podía divergir sin que nadie lo notara.
     """
     endpoint = getattr(cfg, "endpoint_url", None)
+    if resolved_aws_mode(cfg) == AWS_MODE_EMULATOR:
+        return endpoint or LOCALSTACK_ENDPOINT
     if endpoint is None and cfg.profile == "localstack":
         return LOCALSTACK_ENDPOINT
     return endpoint
 
 
 def client_for_cfg(service: str, cfg) -> Any:
-    """Cliente para un `Config`, resolviendo el endpoint de LocalStack."""
+    """Cliente para un `Config`, resolviendo el endpoint del emulador."""
     return get_client(service, cfg.profile, cfg.region, endpoint_for(cfg))
 
 

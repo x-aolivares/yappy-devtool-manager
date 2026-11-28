@@ -71,6 +71,7 @@ def open_db_tunnel(
         region=cfg.require("AWS_REGION"),
         profile=cfg.profile,
         remote_host=cfg.require("AWS_HOST"),
+        cfg=cfg,
         quiet=quiet,
         env=env,
         label=label,

@@ -14,9 +14,11 @@ from pathlib import Path
 from typing import Callable
 
 from yappy_library.adapters import process_identity, process_tracker
+from yappy_library.adapters.aws_clients import endpoint_for, resolved_aws_mode
 from yappy_library.config import (
     AWS_CLI_EMULATOR,
     AWS_CLI_NATIVE,
+    AWS_MODE_EMULATOR,
     Config,
     aws_cli_mode,
 )
@@ -415,6 +417,21 @@ def aws_cli_command(cfg: Config | None = None) -> list[str]:
     return _aws_cli_command_for_mode(_resolved_aws_cli_mode(cfg))
 
 
+def aws_cli_endpoint_args(cfg: Config | None = None) -> list[str]:
+    """Global ``--endpoint-url`` para la CLI cuando `AWS_MODE=emulator`.
+
+    Hoy los clientes boto3 ya apuntaban al emulador, pero `sts`, `ssm` y `rds`
+    se invocan por subprocess y seguían yendo a AWS real. El flag va ANTES del
+    subcomando porque es una opción global de la CLI. En modo `real` la lista
+    es vacía, así que ningún comando existente cambia.
+    """
+    cfg = cfg or Config()
+    if resolved_aws_mode(cfg) != AWS_MODE_EMULATOR:
+        return []
+    endpoint = endpoint_for(cfg)
+    return ["--endpoint-url", endpoint] if endpoint else []
+
+
 @functools.lru_cache(maxsize=None)
 def _aws_cmd(mode: str | None = None) -> list[str]:
     """Return a working AWS CLI invocation for ``mode``.
@@ -645,6 +662,7 @@ class BaseCommand:
         owner: str = process_tracker.OWNER_CLI,
         detached: bool = False,
         hidden_console: bool = False,
+        cfg: Config | None = None,
     ) -> subprocess.Popen:
         """Start one ``ssm start-session`` forwarding ``port`` to ``local_port``.
 
@@ -701,7 +719,7 @@ class BaseCommand:
 
         try:
             proc = self.popen([
-                *_aws_cmd(), "ssm", "start-session",
+                *_aws_cmd(), *aws_cli_endpoint_args(cfg), "ssm", "start-session",
                 "--target", instance,
                 "--document-name", doc,
                 "--parameters", json.dumps(params),

@@ -10,7 +10,7 @@ from yappy_library.adapters.database.connection import (
 )
 from yappy_library.adapters.database.credentials import generate_token, write_local_env
 from yappy_library.adapters.logging import die, info, success, warn
-from yappy_library.adapters.processes import BaseCommand, _aws_cmd
+from yappy_library.adapters.processes import BaseCommand, _aws_cmd, aws_cli_endpoint_args
 from yappy_library.adapters.ssm.targets import CLUSTER_ALIASES, cluster_remote_host
 from yappy_library.config import Config, aws_port_of
 from yappy_library.domain.models import DBResult, PFResult
@@ -56,6 +56,7 @@ class ForwarderNamespace:
                 region=cfg.require("AWS_REGION"),
                 profile=cfg.profile,
                 remote_host=remote_host,
+                cfg=cfg,
                 quiet=True,
                 env=cfg.env or "",
                 cluster=load_balance or "",
@@ -86,7 +87,7 @@ class Session:
         self._cmd.check_requirements("aws")
 
         result = self._cmd.run(
-            [*_aws_cmd(), "sts", "get-caller-identity", "--profile", self._cfg.profile],
+            [*_aws_cmd(), *aws_cli_endpoint_args(self._cfg), "sts", "get-caller-identity", "--profile", self._cfg.profile],
             capture=True,
             check=False,
         )
@@ -99,7 +100,7 @@ class Session:
             # `ModuleNotFoundError` en vez de abrir el navegador.
             sso_login(self._cfg.profile)
             result = self._cmd.run(
-                [*_aws_cmd(), "sts", "get-caller-identity", "--profile", self._cfg.profile],
+                [*_aws_cmd(), *aws_cli_endpoint_args(self._cfg), "sts", "get-caller-identity", "--profile", self._cfg.profile],
                 capture=True,
                 check=False,
             )
