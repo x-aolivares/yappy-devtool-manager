@@ -1,5 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { EnvironmentInfo, MigrationResponse, QueryResponse } from '../../api-gen/models';
+import {
+  EnvironmentInfo,
+  MigrationResponse,
+  QueryResponse,
+  QueryResultResponse,
+} from '../../api-gen/models';
 import { EnvironmentService } from '../../core/services/environment.service';
 import { DbService } from '../../core/services/db.service';
 import { isAwsSessionExpiredError, toApiError } from '../../core/services/api-error';
@@ -17,15 +22,12 @@ import { StatusBadge } from '../../components/status-badge/status-badge';
  *
  * Son dos usos distintos sobre la misma consulta:
  *
- * 1. **Consultar** — correr un SELECT de lectura contra un ambiente y ver las
- *    filas. Solo se aceptan sentencias que leen.
- * 2. **Migrar info** — copiar a otro ambiente todas las tablas que la consulta
- *    toca, cada una con los filtros de la consulta. Si el
- *    SELECT une `a` y `b` con filtros, se migran las filas de `a` que cumplen
- *    esos filtros y las de `b` que también cumplen — no el resultado aplanado
- *    del join.
- *
- * El destino se elige solo al migrar: consultar no necesita dos ambientes.
+ * 1. **Consultar** — correr una o varias sentencias de lectura contra un
+ *    ambiente y ver cada resultado en su propia pestaña, en orden. Sólo se
+ *    aceptan sentencias que leen, más `CALL`.
+ * 2. **Migrar info** — copiar a otro ambiente todas las tablas que una consulta
+ *    toca. Sólo tiene sentido con una consulta simple; con varias, el usuario
+ *    tiene que elegir una y ejecutarla sola.
  */
 @Component({
   selector: 'app-sql-page',
@@ -52,15 +54,12 @@ export class SqlPage {
 
   readonly busy = signal(false);
   readonly busyText = signal('');
-  /**
-   * Si lo que está corriendo escribe.
-   *
-   * Consultar sólo lee; migrar escribe filas. El modal lo dice con otro rótulo
-   * porque "Cancelar" sobre un `REPLACE INTO` en vuelo promete una cosa falsa.
-   */
+  /** Si lo que está corriendo escribe. */
   readonly busyWrites = signal(false);
   readonly error = signal<string | null>(null);
-  readonly result = signal<QueryResponse | null>(null);
+  /** Todos los resultados de la última corrida, en orden. */
+  readonly results = signal<QueryResultResponse[]>([]);
+  readonly activeIndex = signal(0);
   readonly migration = signal<MigrationResponse | null>(null);
 
   /** La operación que el modal de espera puede cortar. Ver `core/cancel`. */
@@ -69,19 +68,6 @@ export class SqlPage {
   readonly noticeOpen = signal(false);
   readonly noticeTitle = signal('No se pudo consultar');
 
-  /**
-   * The full error text goes in the modal, never in the line where it happened.
-   *
-   * The message that forced this is the tunnel failure: ~250 characters telling
-   * you that the port is open but MySQL never answered, what to check (the
-   * security group, DNS from the instance) and where the log is. That is a
-   * paragraph, and a paragraph in `.error-box` pushes the whole page down — see
-   * `docs/lenguaje-visual.md`, "Avisos que no caben en la línea donde ocurren".
-   * What stays inline is a one-line marker that reopens the modal.
-   *
-   * Closing the modal is presentation only: `error()` keeps the text, so the
-   * marker stays and reopening it is always possible.
-   */
   private errorSeq = 0;
   private dismissedSeq = 0;
 
@@ -89,13 +75,6 @@ export class SqlPage {
     this.noticeOpen.set(true);
   }
 
-  /**
-   * Show a failure and open its modal.
-   *
-   * The two counters make dismissing stick: `noticeOpen` is driven by
-   * `errorSeq > dismissedSeq`, so a closed notice does not pop back open on the
-   * next change detection, but a NEW failure does reopen it.
-   */
   private fail(message: string, title = 'No se pudo consultar'): void {
     this.error.set(message);
     this.noticeTitle.set(title);
@@ -108,45 +87,42 @@ export class SqlPage {
     this.noticeOpen.set(false);
   }
 
-  /** `rows` is optional in the contract; normalize it once for the template. */
-  readonly rows = computed(() => this.result()?.rows ?? []);
+  readonly activeResult = computed<QueryResultResponse | null>(
+    () => this.results()[this.activeIndex()] ?? null,
+  );
+  readonly rows = computed(() => this.activeResult()?.rows ?? []);
+  readonly activeColumns = computed(() => this.activeResult()?.columns ?? []);
+  readonly multiResult = computed(() => this.results().length > 1);
 
   /**
-   * Filtro de la grilla: busca en **todas** las columnas, no en los nombres.
-   *
-   * Es lo que lo hace útil. Con un SELECT de 500 filas y veinte columnas, scrollear
-   * no encuentra una; buscar el valor sí. Por eso `toCells` proyecta la fila con
-   * las columnas que el backend devolvió, en vez de sus claves: `JSON.stringify`
-   * haría que buscar `id` encontrara cualquier fila, porque todas tienen esa
-   * clave.
+   * Filtro de la grilla activa: busca en **todas** las columnas, no en los nombres.
    */
   readonly gridSearch = searchable(
     () => this.rows(),
-    (row) => (this.result()?.columns ?? []).map((c) => this.cell(row[c])),
+    (row) => this.activeColumns().map((c) => this.cell(row[c])),
   );
 
-  /**
-   * La grilla del resultado, filtrada y paginada.
-   *
-   * `rows()` sigue siendo el **total** —`showMigrate` y el aviso de "truncado"
-   * dependen de cuántas hay, no de cuántas se ven—, así que filtrar o paginar no
-   * puede hacer que "Migrar info" desaparezca.
-   */
   readonly page = paginate(() => this.gridSearch.filtered());
+
   /** El ambiente elegido: el array es la fuente de verdad, el string se deriva. */
   readonly env = computed(() => (this.envs().length === 1 ? (this.envs()[0] ?? '') : ''));
   readonly destEnv = computed(() =>
     this.destEnvs().length === 1 ? (this.destEnvs()[0] ?? '') : '',
   );
-  /** The destination picker excludes the query's own environment. */
   readonly destEnvironments = computed(() => {
     const all = this.environments();
     if (!all) return null;
     return all.filter((e) => e.env !== this.env());
   });
 
-  /** Migration only makes sense on a query that actually returned something. */
-  readonly showMigrate = computed(() => this.rows().length > 0);
+  /**
+   * La migración sólo tiene sentido con una consulta simple que devolvió filas.
+   * Con varias pestañas el usuario tiene que elegir una y ejecutarla sola.
+   */
+  readonly showMigrate = computed(() => this.results().length === 1 && this.rows().length > 0);
+  readonly showMultiMigrateHint = computed(
+    () => this.multiResult() && this.results().some((r) => (r.rows ?? []).length > 0),
+  );
   readonly canMigrate = computed(
     () => !!this.destEnv() && this.destEnv() !== this.env() && this.confirmChecked(),
   );
@@ -158,11 +134,9 @@ export class SqlPage {
     );
   }
 
-  /** Cambiar el ambiente de la consulta descarta la migración anterior. */
   onQueryEnvChange(): void {
     this.migration.set(null);
     this.confirmChecked.set(false);
-    // El destino no puede coincidir con el ambiente de la consulta.
     if (this.env() && this.destEnvs().length === 1 && this.destEnvs()[0] === this.env()) {
       this.destEnvs.set([]);
     }
@@ -170,6 +144,17 @@ export class SqlPage {
 
   onDestEnvChange(): void {
     this.migration.set(null);
+  }
+
+  selectTab(index: number): void {
+    if (index < 0 || index >= this.results().length) return;
+    this.activeIndex.set(index);
+    this.page.reset();
+    this.gridSearch.query.set('');
+  }
+
+  tabLabel(r: QueryResultResponse, i: number): string {
+    return (r.label && r.label.trim()) || `Consulta ${i + 1}`;
   }
 
   cell(value: unknown): string {
@@ -196,30 +181,27 @@ export class SqlPage {
     this.busyText.set(`Consultando ${env}...`);
     this.busyWrites.set(false);
 
-    // Sin timeout del lado del cliente a propósito: el backend ya acota el
-    // trabajo (probe del saludo de MySQL, `read_timeout` en la conexión y un
-    // `max_execution_time` de sesión), así que la promesa siempre resuelve. Un
-    // `setTimeout` acá solo sumaría un timer pendiente de 90s que deja la app
-    // "inestable" en Angular zoneless, sin agregar ninguna protección real.
     const run = this.op.begin();
     this.dbService
       .query({ env, code: this.sql() }, run)
       .then(
-        (d) => {
+        (d: QueryResponse) => {
           if (!this.op.finish(run)) return;
           this.busy.set(false);
-          this.result.set(d);
-          // Cada consulta arranca limpia: la página y el filtro anteriores
-          // describían otro resultado, y dejar el texto de búsqueda sobre una
-          // consulta nueva esconde filas sin avisar.
+          const results = d.results ?? [];
+          this.results.set(results);
+          this.activeIndex.set(0);
           this.page.reset();
           this.gridSearch.query.set('');
+          // Si todas fallaron, abrimos el primer error para no dejar la pantalla muda.
+          const firstError = results.find((r) => r.error)?.error;
+          if (results.length > 0 && results.every((r) => !!r.error) && firstError) {
+            this.fail(firstError, 'No se pudo consultar');
+          }
         },
         (err) => {
           if (!this.op.finish(run)) return;
           this.busy.set(false);
-          // Cortar la espera no es un fallo: el usuario lo pidió y no hay nada
-          // que relatar. Ver `core/cancel`.
           if (isCancellation(err)) return;
           if (isAwsSessionExpiredError(err)) return;
           this.fail(toApiError(err).message);
@@ -245,8 +227,6 @@ export class SqlPage {
         ? `Simulando la migración de ${this.env()} a ${this.destEnv()}...`
         : `Migrando datos de ${this.env()} a ${this.destEnv()}...`,
     );
-    // Simular cuenta filas y no escribe; migrar hace `REPLACE INTO`. La
-    // diferencia decide el rótulo del botón de cortar la espera.
     this.busyWrites.set(!dryRun);
 
     const run = this.op.begin();
@@ -277,13 +257,6 @@ export class SqlPage {
       );
   }
 
-  /**
-   * Dejar de esperar la consulta o la migración en vuelo.
-   *
-   * Corta la conexión y descarta la respuesta; no deshace lo que el backend
-   * haya alcanzado a escribir, y por eso el modal lo dice con el rótulo de
-   * "dejar de esperar" cuando la operación escribe.
-   */
   cancelBusy(): void {
     if (!this.op.cancel()) return;
     this.busy.set(false);

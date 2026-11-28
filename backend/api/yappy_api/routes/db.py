@@ -517,26 +517,45 @@ def api_compile_schema(req: SchemaCompileRequest):
 
 @router.post("/api/query", operation_id="query_db", response_model=QueryResponse)
 def api_query(req: QueryRequest):
-    """Run one readable statement and return its rows.
+    """Ejecuta una o varias sentencias legibles y devuelve sus resultados.
 
-    A ``CALL`` to a stored procedure is accepted here, and it is the one write
-    this endpoint allows: running a procedure is what the "Ejecutar SQL" section
-    has to be able to do, and a procedure is neither a plain read nor a plain
-    write. Everything else that writes —``INSERT``, ``UPDATE``, ``DELETE``, DDL—
-    is still refused by :func:`dbquery.ensure_single_read_statement`, and the
-    section's copy says out loud that a procedure can write.
+    Acepta `SELECT/WITH/SHOW/DESCRIBE/EXPLAIN` y `CALL`. `CALL` es la única
+    escritura admitida acá, por el mismo motivo de siempre: correr un stored
+    procedure es parte del trabajo de la vista; el resto de escrituras sigue
+    rechazado por :func:`dbquery.parse_read_statements`.
+
+    Cada sentencia produce su propio resultado, en orden, para que el frontend
+    pueda mostrarlas como pestañas separadas (estilo DBeaver). Los campos
+    top-level replican el primer resultado para compatibilidad con clientes
+    viejos.
     """
     cfg = env_config(req.env)
     with db_errors():
-        result = dbquery.run_select(cfg, req.code, limit=req.limit)
+        results = dbquery.run_queries(cfg, req.code, limit=req.limit)
+
+    items = [
+        {
+            "label": r.label,
+            "sql": r.sql,
+            "columns": r.columns,
+            "rows": r.rows,
+            "total": r.total,
+            "truncated": r.truncated,
+            "ms": r.ms,
+            "error": r.error,
+        }
+        for r in results
+    ]
+    first = items[0] if items else {}
 
     return {
         "env": req.env,
-        "columns": result.columns,
-        "rows": result.rows,
-        "total": result.total,
-        "truncated": result.truncated,
-        "ms": result.ms,
+        "columns": first.get("columns", []),
+        "rows": first.get("rows", []),
+        "total": first.get("total"),
+        "truncated": first.get("truncated", False),
+        "ms": first.get("ms", 0.0),
+        "results": items,
     }
 
 

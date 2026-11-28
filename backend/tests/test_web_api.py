@@ -1986,10 +1986,12 @@ def test_api_execute_sql_rejects_empty_code(monkeypatch):
 def test_api_query_returns_rows(monkeypatch):
     _two_envs(monkeypatch)
     monkeypatch.setattr(
-        "yappy_api.routes.db.dbquery.run_select",
-        lambda cfg, code, limit: dbquery.QueryResult(
-            columns=["id"], rows=[{"id": 1}], total=1, ms=1.5
-        ),
+        "yappy_api.routes.db.dbquery.run_queries",
+        lambda cfg, code, limit: [
+            dbquery.QueryResult(
+                columns=["id"], rows=[{"id": 1}], total=1, ms=1.5, sql="SELECT 1", label="Consulta 1"
+            )
+        ],
     )
 
     payload = api_query(QueryRequest(env="dev", code="SELECT 1"))
@@ -1997,6 +1999,7 @@ def test_api_query_returns_rows(monkeypatch):
     assert payload["columns"] == ["id"]
     assert payload["rows"] == [{"id": 1}]
     assert payload["total"] == 1
+    assert payload["results"][0]["label"] == "Consulta 1"
 
 
 def test_api_query_rejects_a_write_statement(monkeypatch):

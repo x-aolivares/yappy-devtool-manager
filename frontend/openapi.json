@@ -365,7 +365,7 @@
           "db"
         ],
         "summary": "Api Query",
-        "description": "Run one readable statement and return its rows.\n\nA ``CALL`` to a stored procedure is accepted here, and it is the one write\nthis endpoint allows: running a procedure is what the \"Ejecutar SQL\" section\nhas to be able to do, and a procedure is neither a plain read nor a plain\nwrite. Everything else that writes —``INSERT``, ``UPDATE``, ``DELETE``, DDL—\nis still refused by :func:`dbquery.ensure_single_read_statement`, and the\nsection's copy says out loud that a procedure can write.",
+        "description": "Ejecuta una o varias sentencias legibles y devuelve sus resultados.\n\nAcepta `SELECT/WITH/SHOW/DESCRIBE/EXPLAIN` y `CALL`. `CALL` es la única\nescritura admitida acá, por el mismo motivo de siempre: correr un stored\nprocedure es parte del trabajo de la vista; el resto de escrituras sigue\nrechazado por :func:`dbquery.parse_read_statements`.\n\nCada sentencia produce su propio resultado, en orden, para que el frontend\npueda mostrarlas como pestañas separadas (estilo DBeaver). Los campos\ntop-level replican el primer resultado para compatibilidad con clientes\nviejos.",
         "operationId": "query_db",
         "requestBody": {
           "content": {
@@ -4498,6 +4498,14 @@
             "type": "number",
             "title": "Ms",
             "default": 0.0
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/QueryResultResponse"
+            },
+            "type": "array",
+            "title": "Results",
+            "default": []
           }
         },
         "type": "object",
@@ -4505,6 +4513,71 @@
           "env"
         ],
         "title": "QueryResponse"
+      },
+      "QueryResultResponse": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": ""
+          },
+          "sql": {
+            "type": "string",
+            "title": "Sql",
+            "default": ""
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns",
+            "default": []
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows",
+            "default": []
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "default": false
+          },
+          "ms": {
+            "type": "number",
+            "title": "Ms",
+            "default": 0.0
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "title": "QueryResultResponse"
       },
       "ReadEntryResultInfo": {
         "properties": {

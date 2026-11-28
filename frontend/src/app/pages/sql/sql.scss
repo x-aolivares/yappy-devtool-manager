@@ -26,3 +26,62 @@
 .error-marker:hover {
   background: color-mix(in srgb, var(--err) 18%, transparent);
 }
+
+.sql-result-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.sql-result-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--sys-border);
+  border-radius: var(--sys-radius-pill);
+  background: var(--sys-surface);
+  color: var(--sys-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.sql-result-tab:hover {
+  background: var(--sys-hover-bg);
+  color: var(--sys-text);
+}
+
+.sql-result-tab.is-active {
+  background: var(--sys-blue);
+  border-color: var(--sys-blue);
+  color: var(--sys-blue-on);
+}
+
+.sql-result-tab.has-error:not(.is-active) {
+  border-color: var(--sys-danger);
+  color: var(--sys-danger-text);
+}
+
+.sql-result-tab__error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--sys-surface);
+  font-size: var(--text-xxs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sql-result-tab.is-active .sql-result-tab__error {
+  color: var(--sys-blue);
+}
+
+.sql-result-error {
+  color: var(--err);
+}

@@ -20,8 +20,9 @@ import { DbService } from '../../core/services/db.service';
 import { EnvironmentService } from '../../core/services/environment.service';
 import { MigrationRequest, QueryRequest } from '../../api-gen/models';
 
-const QUERY_OK: Record<string, any> = {
-  env: 'dev',
+const RESULT_OK: Record<string, any> = {
+  label: 'pedidos',
+  sql: 'SELECT * FROM `yappy`.`pedidos`',
   columns: ['pedido_id', 'total'],
   rows: [
     { pedido_id: 1, total: '100.00' },
@@ -30,15 +31,23 @@ const QUERY_OK: Record<string, any> = {
   total: 2,
   truncated: false,
   ms: 12,
+  error: null,
+};
+
+const QUERY_OK: Record<string, any> = {
+  env: 'dev',
+  ...RESULT_OK,
+  results: [RESULT_OK],
 };
 
 /** Un SELECT con `n` filas, para probar la paginación de la grilla. */
 function queryWithRows(n: number): Record<string, any> {
-  return {
-    ...QUERY_OK,
+  const result = {
+    ...RESULT_OK,
     rows: Array.from({ length: n }, (_, i) => ({ pedido_id: i + 1, total: `${i}.50` })),
     total: n,
   };
+  return { env: 'dev', ...result, results: [result] };
 }
 
 const MIGRATION_OK: Record<string, any> = {
@@ -113,14 +122,14 @@ describe('SqlPage', () => {
     fixture.detectChanges();
   }
 
-  async function consultar(): Promise<{ comp: any; el: HTMLElement }> {
+  async function consultar(): Promise<{ comp: any; fixture: ComponentFixture<SqlPage>; el: HTMLElement }> {
     const fixture = TestBed.createComponent(SqlPage);
     const comp = fixture.componentInstance as any;
     comp.envs.set(['dev']);
     comp.sql.set('SELECT * FROM `yappy`.`pedidos`');
     comp.runQuery();
     await settle(fixture);
-    return { comp, el: fixture.nativeElement as HTMLElement };
+    return { comp, fixture, el: fixture.nativeElement as HTMLElement };
   }
 
   it('manda la consulta del editor con el ambiente elegido', async () => {
@@ -129,7 +138,8 @@ describe('SqlPage', () => {
     expect(sentQueries).toHaveLength(1);
     expect(sentQueries[0].env).toBe('dev');
     expect(sentQueries[0].code).toBe('SELECT * FROM `yappy`.`pedidos`');
-    expect(comp.result()).not.toBeNull();
+    expect(comp.results().length).toBe(1);
+    expect(comp.activeResult()?.columns).toEqual(['pedido_id', 'total']);
   });
 
   it('pinta el resultado como tabla, una columna por header', async () => {
@@ -148,12 +158,10 @@ describe('SqlPage', () => {
   });
 
   it('solo ofrece Migrar info cuando la consulta devolvió filas', async () => {
-    mockQuery = () => Promise.resolve({ ...QUERY_OK, rows: [], total: 0 });
+    const empty = { ...RESULT_OK, rows: [], total: 0 };
+    mockQuery = () => Promise.resolve({ env: 'dev', ...empty, results: [empty] });
     const { comp, el } = await consultar();
 
-    // Se afirma sobre `showMigrate`, no sobre el texto "Migrar info": esa
-    // palabra también está en la intro de la página, así que un assert de
-    // caption no distinguiría "no hay panel" de "la intro lo menciona".
     expect(comp.showMigrate()).toBe(false);
     expect(el.querySelector('.section-title')).toBeNull();
   });
@@ -523,7 +531,7 @@ describe('SqlPage', () => {
     expect(comp.error()).toBeNull();
 
     await settle(fixture);
-    expect(comp.result()).toBeNull();
+    expect(comp.results().length).toBe(0);
   });
 
   it('consultar puede "cancelar" pero migrar sólo puede "dejar de esperar"', async () => {
@@ -580,9 +588,88 @@ describe('SqlPage', () => {
     await settle(fixture);
 
     expect(comp.busy()).toBe(false);
-    expect(comp.result()).toBeNull();
+    expect(comp.results().length).toBe(0);
     expect(comp.error()).toContain('El túnel SSM no respondió');
   });
+
+  // --- varias consultas, varios resultados ----------------------------------
+  //
+  // DBeaver muestra una pestaña por result set, en orden. Es el caso que
+  // motivó el cambio: tres SELECT contra ventas/pedidos/clientes no pueden
+  // colapsarse en una sola grilla.
+
+  it('muestra una pestaña por resultado, en orden', async () => {
+    mockQuery = () =>
+      Promise.resolve({
+        env: 'dev',
+        results: [
+          { label: 'ventas', sql: 'SELECT * FROM ventas', columns: ['id'], rows: [{ id: 1 }], total: 1, ms: 1 },
+          { label: 'pedidos', sql: 'SELECT * FROM pedidos', columns: ['id'], rows: [{ id: 2 }], total: 1, ms: 2 },
+          { label: 'clientes', sql: 'SELECT * FROM clientes', columns: ['id'], rows: [{ id: 3 }], total: 1, ms: 3 },
+        ],
+      });
+    const { el } = await consultar();
+
+    const tabs = [...el.querySelectorAll('.sql-result-tab')].map((t) => t.textContent?.trim());
+    expect(tabs).toEqual(['ventas', 'pedidos', 'clientes']);
+  });
+
+  it('cambiar de pestaña muestra las filas de ese resultado', async () => {
+    mockQuery = () =>
+      Promise.resolve({
+        env: 'dev',
+        results: [
+          { label: 'ventas', sql: 'SELECT * FROM ventas', columns: ['id'], rows: [{ id: 1 }], total: 1, ms: 1 },
+          { label: 'clientes', sql: 'SELECT * FROM clientes', columns: ['nombre'], rows: [{ nombre: 'Ana' }], total: 1, ms: 2 },
+        ],
+      });
+    const { comp, fixture, el } = await consultar();
+
+    expect(comp.activeResult()?.label).toBe('ventas');
+    (el.querySelectorAll('.sql-result-tab')[1] as HTMLButtonElement).click();
+    await settle(fixture);
+
+    expect(comp.activeResult()?.label).toBe('clientes');
+    expect(comp.rows()).toEqual([{ nombre: 'Ana' }]);
+  });
+
+  it('un error en una consulta no oculta las otras pestañas', async () => {
+    mockQuery = () =>
+      Promise.resolve({
+        env: 'dev',
+        results: [
+          { label: 'ventas', sql: 'SELECT * FROM ventas', columns: ['id'], rows: [{ id: 1 }], total: 1, ms: 1 },
+          { label: 'rota', sql: 'SELECT * FROM nope', columns: [], rows: [], total: null, ms: 1, error: 'tabla no existe' },
+        ],
+      });
+    const { comp, fixture, el } = await consultar();
+
+    const tabs = el.querySelectorAll('.sql-result-tab');
+    expect(tabs.length).toBe(2);
+    (tabs[1] as HTMLButtonElement).click();
+    await settle(fixture);
+
+    expect(comp.activeResult()?.error).toBe('tabla no existe');
+    expect(el.textContent).toContain('tabla no existe');
+    expect(comp.results().length).toBe(2);
+  });
+
+  it('con varias consultas no ofrece Migrar info y explica por qué', async () => {
+    mockQuery = () =>
+      Promise.resolve({
+        env: 'dev',
+        results: [
+          { label: 'ventas', sql: 'SELECT * FROM ventas', columns: ['id'], rows: [{ id: 1 }], total: 1, ms: 1 },
+          { label: 'clientes', sql: 'SELECT * FROM clientes', columns: ['id'], rows: [{ id: 2 }], total: 1, ms: 2 },
+        ],
+      });
+    const { comp, el } = await consultar();
+
+    expect(comp.showMigrate()).toBe(false);
+    expect(el.textContent).toContain('Migrar info');
+    expect(el.textContent).toContain('una sola consulta de origen');
+  });
+
 });
 
 describe('SqlPage — espera como modal', () => {

@@ -174,13 +174,26 @@ class QueryRequest(BaseModel):
     limit: int = 500
 
 
-class QueryResponse(BaseModel):
-    env: str
+class QueryResultResponse(BaseModel):
+    label: str = ""
+    sql: str = ""
     columns: list[str] = []
     rows: list[dict[str, Any]] = []
     total: int | None = None
     truncated: bool = False
     ms: float = 0.0
+    error: str | None = None
+
+
+class QueryResponse(BaseModel):
+    env: str
+    # Compatibilidad: los clientes viejos leen el primer resultado acá arriba.
+    columns: list[str] = []
+    rows: list[dict[str, Any]] = []
+    total: int | None = None
+    truncated: bool = False
+    ms: float = 0.0
+    results: list[QueryResultResponse] = []
 
 
 class MigrationRequest(BaseModel):

@@ -21,10 +21,21 @@ class FakeCursor:
 
     def execute(self, sql, args=None):
         self.owner.executed.append(sql)
+        self.owner.execute_calls += 1
         if self.owner.raise_on and self.owner.raise_on in sql:
             raise RuntimeError("Unknown column 'x'")
-        self._rows = self.owner.rows
-        self.rowcount = self.owner.rowcount
+        is_internal = "max_execution_time" in sql
+        if self.owner.responses is not None and not is_internal:
+            idx = self.owner.script_index
+            self.owner.script_index += 1
+            resp = self.owner.responses[min(idx, len(self.owner.responses) - 1)]
+            if isinstance(resp, Exception):
+                raise resp
+            self.owner._apply(resp)
+        elif not is_internal:
+            self._rows = self.owner.rows
+            self.rowcount = self.owner.rowcount
+        self.owner.sets_read = 0
 
     def fetchmany(self, size):
         return list(self.owner.rows[:size])
@@ -44,11 +55,13 @@ class FakeCursor:
 
 
 class FakeConn:
-    def __init__(self, rows=None, columns=("id", "name"), raise_on=None, result_sets=None):
+    def __init__(self, rows=None, columns=("id", "name"), raise_on=None, result_sets=None, responses=None):
         self.rows = rows if rows is not None else []
         self.description = [(c, None, None, None, None, None, None) for c in columns]
         self.raise_on = raise_on
         self.executed = []
+        self.execute_calls = 0
+        self.script_index = 0
         #: `rowcount` de MySQL: las filas que la última sentencia tocó. Sólo
         #: importa para un `CALL` que no devuelve filas.
         self.rowcount = 0
@@ -56,7 +69,21 @@ class FakeConn:
         #: filas y sus columnas. `None` = un solo set, el caso normal de un SELECT.
         self.result_sets = result_sets
         self.sets_read = 0
+        #: Respuestas por execute, en orden. Cada item: dict con
+        #: rows/columns/rowcount/result_sets, o una Exception para simular fallo.
+        self.responses = responses
         if result_sets:
+            self._use_set(0)
+
+    def _apply(self, resp: dict) -> None:
+        self.rows = resp.get("rows", [])
+        self.description = [
+            (c, None, None, None, None, None, None) for c in resp.get("columns", ())
+        ]
+        self.rowcount = resp.get("rowcount", 0)
+        self.result_sets = resp.get("result_sets")
+        self.sets_read = 0
+        if self.result_sets:
             self._use_set(0)
 
     def _use_set(self, index: int) -> None:
@@ -108,6 +135,17 @@ def test_multiple_statements_are_rejected():
     with pytest.raises(q.QueryError) as exc:
         q.ensure_single_read_statement("SELECT 1; SELECT 2;")
     assert "2 sentencias" in str(exc.value)
+
+
+def test_parse_read_statements_accepts_multiple_selects():
+    stmts = q.parse_read_statements("SELECT 1; SELECT 2")
+    assert stmts == ["SELECT 1", "SELECT 2"]
+
+
+def test_parse_read_statements_rejects_a_write_among_reads():
+    with pytest.raises(q.QueryError) as exc:
+        q.parse_read_statements("SELECT 1; DELETE FROM t; SELECT 2")
+    assert "consultas de lectura" in str(exc.value)
 
 
 def test_write_statements_are_rejected():
@@ -386,3 +424,64 @@ def test_a_server_without_the_variable_still_runs_the_query(use_conn):
 
     assert result.columns == ["id", "name"]
     assert conn.executed == ["SELECT id FROM t"]
+
+# --- run_queries -------------------------------------------------------------
+
+
+def test_run_queries_returns_one_result_per_statement(use_conn):
+    conn = use_conn(
+        responses=[
+            {"columns": ("id",), "rows": [{"id": 1}]},
+            {"columns": ("name",), "rows": [{"name": "a"}, {"name": "b"}]},
+        ]
+    )
+
+    results = q.run_queries(object(), "SELECT id FROM ventas; SELECT name FROM clientes")
+
+    assert len(results) == 2
+    assert results[0].columns == ["id"]
+    assert results[0].rows == [{"id": 1}]
+    assert results[0].label == "ventas"
+    assert results[1].columns == ["name"]
+    assert results[1].rows == [{"name": "a"}, {"name": "b"}]
+    assert results[1].label == "clientes"
+    user_sql = [s for s in conn.executed if "max_execution_time" not in s]
+    assert user_sql == ["SELECT id FROM ventas", "SELECT name FROM clientes"]
+
+
+def test_run_queries_keeps_going_after_a_statement_error(use_conn):
+    conn = use_conn(
+        responses=[
+            {"columns": ("id",), "rows": [{"id": 1}]},
+            RuntimeError("tabla no existe"),
+            {"columns": ("ok",), "rows": [{"ok": 1}]},
+        ]
+    )
+
+    results = q.run_queries(object(), "SELECT id FROM a; SELECT id FROM missing; SELECT 1 AS ok")
+
+    assert len(results) == 3
+    assert results[0].error is None
+    assert results[1].error == "tabla no existe"
+    assert results[1].columns == []
+    assert results[1].rows == []
+    assert results[2].error is None
+    assert results[2].rows == [{"ok": 1}]
+
+
+def test_run_queries_labels_fallback_to_query_number(use_conn):
+    use_conn(responses=[{"columns": ("?column?",), "rows": [{"?column?": 1}]}])
+
+    results = q.run_queries(object(), "SELECT 1")
+
+    # Sin FROM no hay tabla que nombrar; la etiqueta cae al head de la sentencia.
+    assert results[0].label == "SELECT"
+
+
+def test_run_queries_rejects_writes_before_executing(use_conn):
+    conn = use_conn(responses=[{"columns": ("id",), "rows": [{"id": 1}]}])
+
+    with pytest.raises(q.QueryError):
+        q.run_queries(object(), "SELECT 1; DROP TABLE t")
+
+    assert conn.executed == []

@@ -58,7 +58,7 @@ _NO_ROWS = re.compile(r"^\s*(SHOW\s+(VARIABLES|STATUS|INDEX|CREATE|GRANTS|WARNIN
 
 
 class QueryError(ValueError):
-    """Raised when the pasted text is not a single readable statement."""
+    """Raised when the pasted text is not readable SQL for this section."""
 
 
 @dataclass
@@ -69,6 +69,12 @@ class QueryResult:
     total: int | None = None
     truncated: bool = False
     ms: float = 0.0
+    #: La sentencia tal como se ejecutó; útil cuando la corrida trae varias.
+    sql: str = ""
+    #: Etiqueta corta para la pestaña/ventanita del frontend.
+    label: str = ""
+    #: Error de esta sentencia; `None` cuando la consulta salió bien.
+    error: str | None = None
 
 
 def _jsonable(value):
@@ -92,12 +98,49 @@ def _normalize_row(row: dict) -> dict:
     return {key: _jsonable(value) for key, value in row.items()}
 
 
-def ensure_single_read_statement(sql: str) -> str:
-    """Validate that ``sql`` is one readable statement and return it stripped.
+def _is_readable(statement: str) -> bool:
+    return bool(_READ_ONLY_HEAD.match(statement) or _ROUTINE_HEAD.match(statement))
 
-    Accepts ``CALL`` too, for the stored procedures this page now runs: a
-    procedure is the one thing here that is neither a plain read nor a plain
-    write, and refusing it meant the section could not run one at all.
+
+def _reject_unreadable(statement: str) -> None:
+    if _is_readable(statement):
+        return
+    raise QueryError(
+        "Solo se admiten consultas de lectura (SELECT, WITH, SHOW, DESCRIBE o "
+        "EXPLAIN) o la llamada a un stored procedure (CALL). "
+        "Para escribir usá la sección Compilar."
+    )
+
+
+_LABEL_FROM = re.compile(
+    r"\b(?:FROM|INTO|UPDATE|TABLE|JOIN)\s+"
+    r"`?([A-Za-z0-9_]+)`?(?:\.`?([A-Za-z0-9_]+)`?)?",
+    re.I,
+)
+
+
+def _label_for(statement: str, index: int) -> str:
+    """Una etiqueta corta para la pestaña del resultado.
+
+    DBeaver muestra el nombre de la tabla/objeto consultado; acá hacemos lo
+    mismo con una heurística barata: el primer nombre después de FROM/JOIN/INTO/
+    UPDATE/TABLE. Si no hay nada reconocible (un `SELECT 1`, por ejemplo),
+    caemos a `Consulta N`.
+    """
+    m = _LABEL_FROM.search(statement)
+    if m:
+        # schema.table -> table; table sola -> table.
+        return m.group(2) or m.group(1)
+    head = statement.lstrip().split(None, 1)[0].upper() if statement.strip() else ""
+    return head if head else f"Consulta {index}"
+
+
+def parse_read_statements(sql: str) -> list[str]:
+    """Parte y valida el SQL pegado como sentencias legibles, en orden.
+
+    Acepta una o varias. Cada una tiene que ser lectura (`SELECT/WITH/SHOW/
+    DESCRIBE/EXPLAIN`) o `CALL`; cualquier otra cosa se rechaza antes de tocar
+    la base.
     """
     if not sql or not sql.strip():
         raise QueryError("Pega la consulta que quieres ejecutar.")
@@ -108,20 +151,26 @@ def ensure_single_read_statement(sql: str) -> str:
             "No se encontró SQL para ejecutar "
             "(el texto está vacío o solo tiene comentarios)."
         )
+
+    for statement in statements:
+        _reject_unreadable(statement)
+    return statements
+
+
+def ensure_single_read_statement(sql: str) -> str:
+    """Valida que ``sql`` sea una sola sentencia legible.
+
+    Lo siguen usando flujos que, por diseño, operan sobre una consulta simple
+    (por ejemplo la migración, que arma un SELECT por tabla). La vista de
+    consultar ya acepta varias; esta función conserva el contrato estricto.
+    """
+    statements = parse_read_statements(sql)
     if len(statements) > 1:
         raise QueryError(
             f"La consulta tiene {len(statements)} sentencias. "
             "Para consultar hay que ejecutar una sola a la vez."
         )
-
-    statement = statements[0]
-    if _READ_ONLY_HEAD.match(statement) or _ROUTINE_HEAD.match(statement):
-        return statement
-    raise QueryError(
-        "Solo se admiten consultas de lectura (SELECT, WITH, SHOW, DESCRIBE o "
-        "EXPLAIN) o la llamada a un stored procedure (CALL). "
-        "Para escribir usá la sección Compilar."
-    )
+    return statements[0]
 
 
 def _statement_timeout_ms(cfg) -> int:
@@ -185,15 +234,61 @@ def _first_populated_set(cur, limit: int) -> tuple[list[str], list[dict]]:
             return [], []
 
 
+def _result_for(statement: str, cur, limit: int, ms: float) -> QueryResult:
+    columns, rows = _first_populated_set(cur, limit)
+    is_routine = bool(_ROUTINE_HEAD.match(statement))
+
+    if is_routine and not columns:
+        affected = cur.rowcount
+        return QueryResult(
+            columns=["mensaje"],
+            rows=[
+                {
+                    "mensaje": (
+                        "El procedimiento se ejecutó y no devolvió filas"
+                        + (f" ({affected} fila(s) afectadas)." if affected and affected > 0 else ".")
+                    )
+                }
+            ],
+            total=1,
+            ms=round(ms, 1),
+            sql=statement,
+        )
+
+    if _NO_ROWS.match(statement):
+        return QueryResult(
+            columns=columns, rows=rows, total=len(rows), ms=round(ms, 1), sql=statement
+        )
+
+    total: int | None = None
+    truncated = False
+    if rows:
+        total = len(rows)
+        if len(rows) == limit:
+            total = None
+            truncated = True
+    else:
+        total = 0
+
+    return QueryResult(
+        columns=columns,
+        rows=rows,
+        total=total,
+        truncated=truncated,
+        ms=round(ms, 1),
+        sql=statement,
+    )
+
+
 def run_select(cfg: Config, sql: str, limit: int = MAX_ROWS) -> QueryResult:
     """Run one readable statement and return its rows, capped at ``limit``.
 
     A ``CALL`` goes through here as well: the procedure ran either way, and its
-    result set is what there is to show.
+    result set is what there is to show. Para varias sentencias ver
+    :func:`run_queries`.
     """
     statement = ensure_single_read_statement(sql)
     limit = max(1, min(int(limit or MAX_ROWS), MAX_ROWS))
-    is_routine = bool(_ROUTINE_HEAD.match(statement))
 
     with connect(cfg) as conn:
         _apply_statement_timeout(conn, _statement_timeout_ms(cfg))
@@ -204,45 +299,41 @@ def run_select(cfg: Config, sql: str, limit: int = MAX_ROWS) -> QueryResult:
             except Exception as exc:  # noqa: BLE001 - surfaced as a 400 by the route
                 raise SyncError(str(exc)) from exc
             ms = (time.perf_counter() - start) * 1000
+            return _result_for(statement, cur, limit, ms)
 
-            columns, rows = _first_populated_set(cur, limit)
-            if is_routine and not columns:
-                # A procedure that writes and returns nothing is a legitimate
-                # outcome, and reporting it as "0 filas" would read as if the
-                # query had found no data. Say what actually happened instead.
-                affected = cur.rowcount
-                ms = (time.perf_counter() - start) * 1000
-                return QueryResult(
-                    columns=["mensaje"],
-                    rows=[
-                        {
-                            "mensaje": (
-                                f"El procedimiento se ejecutó y no devolvió filas"
-                                + (f" ({affected} fila(s) afectadas)." if affected and affected > 0 else ".")
-                            )
-                        }
-                    ],
-                    total=1,
-                    ms=round(ms, 1),
-                )
 
-    if _NO_ROWS.match(statement):
-        # SHOW CREATE/INDEX etc. arrive as one padded row; hand it over verbatim.
-        return QueryResult(columns=columns, rows=rows, total=len(rows), ms=round(ms, 1))
+def run_queries(cfg: Config, sql: str, limit: int = MAX_ROWS) -> list[QueryResult]:
+    """Ejecuta una o varias sentencias legibles y devuelve un resultado por cada una.
 
-    total: int | None = None
-    if rows:
-        total = len(rows)
-        if len(rows) == limit:
-            # The page may have more rows than we fetched; say so instead of
-            # implying the result set ended here.
-            total = None
-            return QueryResult(
-                columns=columns, rows=rows, total=None, truncated=True, ms=round(ms, 1)
-            )
-    else:
-        total = 0
+    Las sentencias se corren en orden, sobre la misma conexión. Si una falla, el
+    error queda en ese resultado y se sigue con las siguientes: la corrida no se
+    tira entera por una consulta rota en el medio, que es lo mismo que ya hace el
+    ejecutor de scripts.
+    """
+    statements = parse_read_statements(sql)
+    limit = max(1, min(int(limit or MAX_ROWS), MAX_ROWS))
+    results: list[QueryResult] = []
 
-    return QueryResult(
-        columns=columns, rows=rows, total=total, truncated=False, ms=round(ms, 1)
-    )
+    with connect(cfg) as conn:
+        _apply_statement_timeout(conn, _statement_timeout_ms(cfg))
+        with conn.cursor(DictCursor) as cur:
+            for idx, statement in enumerate(statements, start=1):
+                label = _label_for(statement, idx)
+                start = time.perf_counter()
+                try:
+                    cur.execute(statement)
+                    ms = (time.perf_counter() - start) * 1000
+                    result = _result_for(statement, cur, limit, ms)
+                    result.label = label
+                    results.append(result)
+                except Exception as exc:  # noqa: BLE001 - reported per statement
+                    ms = (time.perf_counter() - start) * 1000
+                    results.append(
+                        QueryResult(
+                            sql=statement,
+                            label=label,
+                            error=str(exc),
+                            ms=round(ms, 1),
+                        )
+                    )
+    return results

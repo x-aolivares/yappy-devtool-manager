@@ -1,8 +1,8 @@
 <h1>Ejecutar SQL</h1>
 <p class="muted">
-  Ejecuta una consulta de lectura contra un ambiente y mira el resultado. También puedes
-  llamar un stored procedure con <code>CALL</code>: puede escribir, así que fijate qué hace
-  antes de correrlo.
+  Ejecuta una o varias consultas de lectura contra un ambiente y mira cada resultado por separado.
+  También puedes llamar un stored procedure con <code>CALL</code>: puede escribir, así que fijate
+  qué hace antes de correrlo.
 </p>
 
 <div class="panel">
@@ -24,7 +24,7 @@
       rows="8"
       [value]="sql()"
       (input)="sql.set($any($event.target).value)"
-      placeholder="SELECT * FROM schema_abc.table_abc abc, schema_zxc.zxc zxc&#10;WHERE zxc.abc_id = abc.abc_id&#10;  AND zxc.zxc_status = 'COMPLETED'&#10;  AND abc.abc_type = 'M2P'&#10;&#10;-- o un stored procedure:&#10;CALL sp_abc('2026-03-01')"
+      placeholder="SELECT * FROM schema_abc.table_abc abc, schema_zxc.zxc zxc&#10;WHERE zxc.abc_id = abc.abc_id&#10;  AND zxc.zxc_status = 'COMPLETED'&#10;  AND abc.abc_type = 'M2P'&#10;&#10;-- varias consultas: separalas con ;&#10;SELECT * FROM ventas WHERE fecha >= '2026-01-01';&#10;SELECT * FROM pedidos WHERE fecha >= '2026-01-01';&#10;SELECT * FROM clientes WHERE creado_en >= '2026-01-01';"
     ></textarea>
   </div>
 
@@ -46,67 +46,102 @@
   (cancelled)="cancelBusy()"
 />
 
-@if (result()) {
+@if (results().length) {
   <div class="panel">
-    <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-      <span class="muted">{{ result()!.env }}</span>
-      <span class="muted">{{ result()!.ms }} ms</span>
-      <span class="muted">
-        {{
-          result()!.truncated
-            ? 'primeras ' + rows().length + ' filas'
-            : result()!.total + ' fila(s)'
-        }}
-      </span>
-    </div>
-    @if (result()!.truncated) {
-      <div class="note">
-        • El resultado es más largo de lo que se muestra. Agrega más filtros para ver todo.
+    @if (multiResult()) {
+      <div class="sql-result-tabs" role="tablist" aria-label="Resultados de consultas">
+        @for (r of results(); track $index) {
+          <button
+            type="button"
+            role="tab"
+            class="sql-result-tab"
+            [class.is-active]="activeIndex() === $index"
+            [class.has-error]="!!r.error"
+            [attr.aria-selected]="activeIndex() === $index"
+            (click)="selectTab($index)"
+          >
+            <span>{{ tabLabel(r, $index) }}</span>
+            @if (r.error) {
+              <span class="sql-result-tab__error" aria-label="con error">!</span>
+            }
+          </button>
+        }
       </div>
     }
 
-    <div class="sql-grid-search">
-      <app-table-search
-        controlId="sql-grid-search"
-        [query]="gridSearch.query()"
-        label="Filtrar filas"
-        placeholder="valor a buscar…"
-        (changed)="gridSearch.query.set($event)"
-      />
-      <p class="muted sql-grid-search__hint">
-        Busca en <strong>todas</strong> las columnas del SELECT, no en los nombres. Con
-        {{ rows().length }} fila(s) es la única forma de encontrar una sin scrollear.
-      </p>
-    </div>
-  </div>
-
-  @if (rows().length) {
-    <div class="panel">
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              @for (c of result()!.columns; track c) {
-                <th>{{ c }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of page.visible(); track $index) {
-              <tr>
-                @for (c of result()!.columns; track c) {
-                  <td>{{ cell(row[c]) }}</td>
-                }
-              </tr>
-            }
-          </tbody>
-        </table>
+    @if (activeResult(); as r) {
+      <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+        <span class="muted">{{ env() }}</span>
+        <span class="muted">{{ r.ms }} ms</span>
+        @if (!r.error) {
+          <span class="muted">
+            {{
+              r.truncated
+                ? 'primeras ' + (r.rows?.length ?? 0) + ' filas'
+                : (r.total ?? (r.rows?.length ?? 0)) + ' fila(s)'
+            }}
+          </span>
+        }
+        @if (multiResult()) {
+          <span class="muted">Resultado {{ activeIndex() + 1 }} de {{ results().length }}</span>
+        }
       </div>
 
-      <app-pagination-bar [p]="page" />
-    </div>
-  } @else {
-    <div class="panel"><pre class="empty">La consulta no devolvió filas.</pre></div>
+      @if (r.error) {
+        <div class="note sql-result-error">• {{ r.error }}</div>
+      } @else {
+        @if (r.truncated) {
+          <div class="note">
+            • El resultado es más largo de lo que se muestra. Agrega más filtros para ver todo.
+          </div>
+        }
+
+        <div class="sql-grid-search">
+          <app-table-search
+            controlId="sql-grid-search"
+            [query]="gridSearch.query()"
+            label="Filtrar filas"
+            placeholder="valor a buscar…"
+            (changed)="gridSearch.query.set($event)"
+          />
+          <p class="muted sql-grid-search__hint">
+            Busca en <strong>todas</strong> las columnas del resultado, no en los nombres.
+            Con {{ rows().length }} fila(s) es la forma rápida de encontrar una sin scrollear.
+          </p>
+        </div>
+      }
+    }
+  </div>
+
+  @if (activeResult() && !activeResult()!.error) {
+    @if (rows().length) {
+      <div class="panel">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                @for (c of activeColumns(); track c) {
+                  <th>{{ c }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of page.visible(); track $index) {
+                <tr>
+                  @for (c of activeColumns(); track c) {
+                    <td>{{ cell(row[c]) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <app-pagination-bar [p]="page" />
+      </div>
+    } @else {
+      <div class="panel"><pre class="empty">La consulta no devolvió filas.</pre></div>
+    }
   }
 }
 
@@ -151,6 +186,15 @@
           Migrar info
         </button>
       </div>
+    </div>
+  </div>
+}
+
+@if (showMultiMigrateHint()) {
+  <div class="panel">
+    <div class="note">
+      • “Migrar info” funciona con una sola consulta de origen. Para migrar, dejá sólo la consulta
+      que querés usar y volvé a ejecutarla.
     </div>
   </div>
 }

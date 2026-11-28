@@ -45,6 +45,7 @@ export type { ParamsMultiResponse } from './models/params-multi-response';
 export type { ParamsReadResponse } from './models/params-read-response';
 export type { QueryRequest } from './models/query-request';
 export type { QueryResponse } from './models/query-response';
+export type { QueryResultResponse } from './models/query-result-response';
 export type { ReadEntryResultInfo } from './models/read-entry-result-info';
 export type { ReadParamsEntry } from './models/read-params-entry';
 export type { SchemaCompileRequest } from './models/schema-compile-request';
