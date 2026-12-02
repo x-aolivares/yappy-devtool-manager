@@ -211,6 +211,42 @@ def deployed_task_definition(cfg, family: str, service_name: str) -> tuple[int, 
     return int(described.get("revision", 0)), service_container.get("image", "")
 
 
+def service_health_url(cfg, parameters: dict, env: str) -> str | None:
+    """Link a la pestaña de salud del servicio en la consola de ECS.
+
+    El nombre del servicio lo genera CloudFormation con un sufijo
+    (`yappy-trnxd-commercial-qa-ServiceBlueGreen-422ZTiE0lGuY`), así que no se
+    puede armar: hay que preguntarle a ECS. Nunca tira: sin el link la fila sigue
+    mostrando la task definition.
+    """
+    try:
+        ecs = aws_clients.client_for_cfg("ecs", cfg)
+        wanted = parameters.get("cluster") or ""
+        cluster = None
+        for page in ecs.get_paginator("list_clusters").paginate():
+            for arn in page.get("clusterArns", []):
+                name = arn.rsplit("/", 1)[-1]
+                if f"-{wanted}-" in name and f"-{env}-" in name:
+                    cluster = name
+                    break
+            if cluster:
+                break
+        if cluster is None:
+            return None
+        prefix = f"yappy-{parameters['group_name']}-{parameters['service_name']}-{env}-"
+        for page in ecs.get_paginator("list_services").paginate(cluster=cluster):
+            for arn in page.get("serviceArns", []):
+                service = arn.rsplit("/", 1)[-1]
+                if service.startswith(prefix):
+                    return (
+                        f"https://{cfg.region}.console.aws.amazon.com/ecs/v2/clusters/"
+                        f"{cluster}/services/{service}/health?region={cfg.region}"
+                    )
+    except Exception:  # noqa: BLE001 - un link que falta no debe romper la fila
+        return None
+    return None
+
+
 def pipeline_source(cfg, repo: str, pipeline_id: int) -> dict:
     """Rama, commit y de qué pipeline vino, para un pipeline de CircleCI.
 
@@ -415,6 +451,7 @@ def environment_deployment(
         "branch_from_pipeline": None,
         "pipeline_url": None,
         "task_definition_url": None,
+        "service_url": None,
         "bitbucket_branch_url": None,
         "message": None,
     }
@@ -449,8 +486,10 @@ def environment_deployment(
             f"https://{cfg.region}.console.aws.amazon.com/ecs/v2/task-definitions/"
             f"{family}/{revision}?region={cfg.region}"
         )
+        row["service_url"] = service_health_url(cfg, parameters, env)
 
     pipeline_id = pipeline_id_from_image(image)
+
     if pipeline_id is None:
         row.update(
             status="no_pipeline_id",

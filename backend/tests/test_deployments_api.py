@@ -348,3 +348,59 @@ def test_el_link_usa_el_repo_real_de_bitbucket_del_pipeline(sin_circleci, monkey
         "https://bitbucket.org/bg-ti/repo-interbanking/src/98c64984e84d/"
         "?at=release%2FREP-330049"
     )
+
+
+class _Paginator:
+    def __init__(self, pages):
+        self._pages = pages
+
+    def paginate(self, **_):
+        return iter(self._pages)
+
+
+class _FakeEcs:
+    def get_paginator(self, name):
+        return _Paginator(
+            {
+                "list_clusters": [
+                    {"clusterArns": ["arn:aws:ecs:us-west-1:1:cluster/otro-qa-cluster"]},
+                    {
+                        "clusterArns": [
+                            "arn:aws:ecs:us-west-1:1:cluster/"
+                            "yappy-commons-capabilities-infra-qa-cluster"
+                        ]
+                    },
+                ],
+                "list_services": [
+                    {
+                        "serviceArns": [
+                            "arn:aws:ecs:us-west-1:1:service/c/yappy-trnxd-otro-qa-Svc-1",
+                            "arn:aws:ecs:us-west-1:1:service/c/"
+                            "yappy-trnxd-payment-aggregator-qa-ServiceBlueGreen-422ZTiE0lGuY",
+                        ]
+                    }
+                ],
+            }[name]
+        )
+
+
+def test_el_link_del_servicio_apunta_a_la_salud_en_la_consola(monkeypatch):
+    monkeypatch.setattr(ecs_branch.aws_clients, "client_for_cfg", lambda svc, cfg: _FakeEcs())
+
+    url = ecs_branch.service_health_url(_Cfg(env="qa", region="us-west-1"), PARAMETERS, "qa")
+
+    assert url == (
+        "https://us-west-1.console.aws.amazon.com/ecs/v2/clusters/"
+        "yappy-commons-capabilities-infra-qa-cluster/services/"
+        "yappy-trnxd-payment-aggregator-qa-ServiceBlueGreen-422ZTiE0lGuY/health"
+        "?region=us-west-1"
+    )
+
+
+def test_sin_acceso_a_ecs_el_link_del_servicio_es_none(monkeypatch):
+    def boom(svc, cfg):
+        raise RuntimeError("sin credenciales")
+
+    monkeypatch.setattr(ecs_branch.aws_clients, "client_for_cfg", boom)
+
+    assert ecs_branch.service_health_url(_Cfg(env="qa"), PARAMETERS, "qa") is None

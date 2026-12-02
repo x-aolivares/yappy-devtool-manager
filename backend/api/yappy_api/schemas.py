@@ -570,6 +570,7 @@ class DeploymentEnvInfo(BaseModel):
     branch_from_pipeline: int | None = None
     pipeline_url: str | None = None
     task_definition_url: str | None = None
+    service_url: str | None = None
     bitbucket_branch_url: str | None = None
     message: str | None = None
 

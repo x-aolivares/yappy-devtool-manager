@@ -17,6 +17,7 @@ export interface DeploymentEnvInfo {
   pipeline_id?: (number | null);
   pipeline_url?: (string | null);
   region?: (string | null);
+  service_url?: (string | null);
   source_pipeline_id?: (number | null);
 
   /**

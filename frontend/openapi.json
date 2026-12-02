@@ -3285,6 +3285,17 @@
             ],
             "title": "Task Definition Url"
           },
+          "service_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Url"
+          },
           "bitbucket_branch_url": {
             "anyOf": [
               {
