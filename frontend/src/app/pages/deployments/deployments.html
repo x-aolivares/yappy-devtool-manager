@@ -318,15 +318,15 @@
               </td>
               <td>
                 @if (item.row?.task_definition_revision != null) {
-                  @if (item.row?.task_definition_url) {
-                    <a class="external-link" [href]="item.row!.task_definition_url" target="_blank" rel="noopener noreferrer">
-                      rev {{ item.row!.task_definition_revision }}
+                  @if (item.row.task_definition_url) {
+                    <a class="external-link" [href]="item.row.task_definition_url" target="_blank" rel="noopener noreferrer">
+                      rev {{ item.row.task_definition_revision }}
                       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                         <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
                       </svg>
                     </a>
                   } @else {
-                    <span class="muted">rev {{ item.row!.task_definition_revision }}</span>
+                    <span class="muted">rev {{ item.row.task_definition_revision }}</span>
                   }
                 } @else {
                   <span class="muted">—</span>
@@ -334,15 +334,15 @@
               </td>
               <td>
                 @if (item.row?.pipeline_id != null) {
-                  @if (item.row?.pipeline_url) {
-                    <a class="external-link mono" [href]="item.row!.pipeline_url" target="_blank" rel="noopener noreferrer">
-                      {{ item.row!.pipeline_id }}
+                  @if (item.row.pipeline_url) {
+                    <a class="external-link mono" [href]="item.row.pipeline_url" target="_blank" rel="noopener noreferrer">
+                      {{ item.row.pipeline_id }}
                       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                         <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
                       </svg>
                     </a>
                   } @else {
-                    <span class="mono">{{ item.row!.pipeline_id }}</span>
+                    <span class="mono">{{ item.row.pipeline_id }}</span>
                   }
                 } @else {
                   <span class="muted">—</span>

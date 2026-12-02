@@ -268,7 +268,7 @@ export class DeploymentsPage {
       .then((res) => {
         this.flows.set(res.flows);
         if (!this.selectedFlowId() && res.flows.length > 0) {
-          this.selectedFlowId.set(res.flows[0].id);
+          this.selectedFlowId.set(res.flows[0]?.id ?? '');
         } else if (this.selectedFlowId() && !res.flows.some((f) => f.id === this.selectedFlowId())) {
           this.selectedFlowId.set(res.flows[0]?.id ?? '');
         }
@@ -429,6 +429,7 @@ export class DeploymentsPage {
 
       results.forEach((result, idx) => {
         const repo = flow.repos[idx];
+        if (!repo) return;
         if (result.status === 'rejected') {
           if (isCancellation(result.reason)) return;
           const msg = toApiError(result.reason).message;
