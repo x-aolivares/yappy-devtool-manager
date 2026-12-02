@@ -2721,9 +2721,13 @@ button.danger-tinted {
 .table--deploy td, .table--deploy th { overflow: hidden; text-overflow: ellipsis; }
 .table--deploy td.repo-name {
   font-family: var(--sys-mono);
-  font-size: 0.75rem;
   letter-spacing: -0.01em;
   white-space: nowrap;
+}
+/* Todas las columnas con el tamaño de la rama, que es la que se compara. */
+.table--deploy td.repo-name,
+.table--deploy td .external-link {
+  font-size: var(--text-sm);
 }
 .table--deploy td { padding: 0.5625rem 0.75rem; vertical-align: middle; }
 
