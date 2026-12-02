@@ -6,6 +6,7 @@
  * One environment. Every field is optional because the chain can stop at any step.
  */
 export interface DeploymentEnvInfo {
+  bitbucket_branch_url?: (string | null);
   branch?: (string | null);
   branch_from_pipeline?: (number | null);
   commit?: (string | null);
@@ -25,4 +26,5 @@ export interface DeploymentEnvInfo {
   tag?: (string | null);
   task_definition_family?: (string | null);
   task_definition_revision?: (number | null);
+  task_definition_url?: (string | null);
 }

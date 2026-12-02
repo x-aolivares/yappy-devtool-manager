@@ -3119,6 +3119,28 @@
             ],
             "title": "Pipeline Url"
           },
+          "task_definition_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Definition Url"
+          },
+          "bitbucket_branch_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bitbucket Branch Url"
+          },
           "message": {
             "anyOf": [
               {

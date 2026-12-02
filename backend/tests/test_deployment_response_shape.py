@@ -53,6 +53,8 @@ def _row(**overrides) -> dict:
         "commit": None,
         "commit_subject": None,
         "pipeline_url": None,
+        "task_definition_url": None,
+        "bitbucket_branch_url": None,
         "message": None,
     }
     row.update(overrides)

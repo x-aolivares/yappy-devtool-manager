@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mock - Rama desplegada por ambiente</title>
+  <!--
+    Mock estático para visto bueno.
+    Reutiliza tokens y clases del sistema visual real: frontend/src/styles.scss.
+    No es código de producción; sirve para validar layout y flujo antes de implementar.
+  -->
+  <!-- El sistema visual vive en index.css: todos los mocks lo importan. -->
+  <link rel="stylesheet" href="index.css" />
+</head>
+
+<body>
+  <div class="shell">
+    <div class="mock-banner">
+      <strong>Mock de visto bueno</strong> — no es la implementación final. Layout propuesto para “Rama desplegada por
+      ambiente”: ambientes + modo en paralelo, consulta abajo, tabla por ambiente y link a Bitbucket.
+    </div>
+
+    <h1>Rama desplegada por ambiente</h1>
+    <p class="muted">
+      Para repositorios de ECS/Fargate: qué rama está desplegada en cada ambiente. La cadena va
+      del <code>parameters.json</code> del repo al task definition de ECS, y de ahí al pipeline de
+      CircleCI que compiló la imagen.
+    </p>
+
+    <div class="panel">
+      <div class="filter-cols">
+        <div class="filter-col">
+          <div class="pill-group">
+            <div class="pill-label-row">
+              <span class="pill-label">Ambientes</span>
+              <span class="pill-actions">
+                <button type="button" class="linkish" onclick="setAllEnvs(true)">Todos</button>
+                <button type="button" class="linkish" onclick="setAllEnvs(false)">Ninguno</button>
+              </span>
+            </div>
+            <div class="env-list" role="group" aria-label="Ambientes a consultar" id="env-list">
+              <button type="button" class="env-item" data-env="dev" aria-pressed="false" onclick="toggleEnv(this)">dev</button>
+              <button type="button" class="env-item selected" data-env="qa" aria-pressed="true" onclick="toggleEnv(this)">qa</button>
+              <button type="button" class="env-item selected" data-env="uat" aria-pressed="true" onclick="toggleEnv(this)">uat</button>
+            </div>
+            <p class="muted hint" id="env-hint">Se consultan 2 de 3 ambientes.</p>
+          </div>
+        </div>
+
+        <div class="filter-col filter-col--divider">
+          <div class="pill-group">
+            <span class="pill-label">Modo</span>
+            <div class="radio-row" role="radiogroup" aria-label="Modo de consulta">
+              <label>
+                <input type="radio" name="mode" value="repo" checked onchange="setMode('repo')" />
+                Repositorio
+              </label>
+              <label>
+                <input type="radio" name="mode" value="flow" onchange="setMode('flow')" />
+                Flujo
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-divider">
+        <!-- MODO REPOSITORIO -->
+        <div id="mode-repo">
+          <div class="field" style="margin-bottom:0">
+            <label class="field-label" for="repo">Repositorio</label>
+            <div class="field-row w-lg">
+              <input id="repo" type="text" value="yappy-trnxd-backend-payment-aggregator"
+                placeholder="Nombre del repositorio" />
+              <button type="button">Consultar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODO FLUJO -->
+        <div id="mode-flow" style="display:none">
+          <div class="field">
+            <label class="field-label" for="flow-select">Flujo</label>
+            <div class="field-row w-lg">
+              <select id="flow-select" onchange="selectFlow(this.value)">
+                <option value="">Seleccioná un flujo…</option>
+                <option value="reversas" selected>Flujo de reversas</option>
+                <option value="transaccional">Flujo transaccional</option>
+              </select>
+              <button type="button" class="secondary">Nuevo</button>
+              <button type="button" class="secondary">Guardar</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="add-repo">Repositorios</label>
+            <div class="field-row w-lg">
+              <input id="add-repo" type="text" placeholder="Agregar repositorio…" />
+              <button type="button" class="secondary">Agregar</button>
+            </div>
+            <div class="flow-repos" aria-label="Repositorios en el flujo">
+              <span class="repo-chip"><span>yappy-trnxd-backend-commerce-router</span><button type="button"
+                  aria-label="Quitar commerce-router">×</button></span>
+              <span class="repo-chip"><span>yappy-trnxd-backend-refund-router</span><button type="button"
+                  aria-label="Quitar refund-router">×</button></span>
+              <span class="repo-chip"><span>yappy-trnxd-backend-refund-service</span><button type="button"
+                  aria-label="Quitar refund-service">×</button></span>
+              <span class="repo-chip"><span>yappy-trnxd-backend-transactional-main</span><button type="button"
+                  aria-label="Quitar transactional-main">×</button></span>
+              <span class="repo-chip"><span>yappy-trnxd-backend-lecture</span><button type="button"
+                  aria-label="Quitar lecture">×</button></span>
+            </div>
+            <p class="muted hint-error" style="display:none">Mínimo 2 repositorios para guardar el flujo.</p>
+          </div>
+
+          <div class="field" style="margin-bottom:0">
+            <div class="toolbar">
+              <button type="button">Consultar flujo</button>
+              <button type="button" class="secondary">Eliminar flujo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTADOS: TABLA POR AMBIENTE -->
+    <div class="panel" id="results-flow">
+      <div class="section-title">
+        <strong>Flujo de reversas</strong>
+        <span class="muted">5 repositorios · 2 ambientes consultados</span>
+      </div>
+
+      <!-- Tabla ambiente QA -->
+      <div class="env-table-title">
+        <span class="env-pill">QA</span>
+        <span class="muted">us-west-1</span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama desplegada</th>
+            <th>Pipeline</th>
+            <th>Task def</th>
+            <th>Bitbucket</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <strong>commerce-router</strong>
+              <div class="muted note">yappy-trnxd-backend-commerce-router</div>
+            </td>
+            <td>
+              <code class="branch">feature/rev-router-fix</code>
+              <div class="muted note" title="fix: corrige ruta de reversa">fix: corrige ruta de reversa</div>
+              <div class="row-meta"><span class="muted mono">ca67134</span></div>
+            </td>
+            <td><span class="mono">210</span></td>
+            <td class="muted">rev 39</td>
+            <td>
+              <a class="external-link"
+                href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-commerce-router/src/feature/rev-router-fix/"
+                target="_blank" rel="noopener noreferrer">
+                Abrir rama
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                </svg>
+              </a>
+            </td>
+            <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+          </tr>
+          <tr>
+            <td>
+              <strong>refund-router</strong>
+              <div class="muted note">yappy-trnxd-backend-refund-router</div>
+            </td>
+            <td>
+              <code class="branch">release/1.8.0</code>
+              <div class="muted note">chore: bump release 1.8.0</div>
+              <div class="row-meta"><span class="muted mono">91ab2cf</span></div>
+            </td>
+            <td><span class="mono">208</span></td>
+            <td class="muted">rev 12</td>
+            <td>
+              <a class="external-link"
+                href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-refund-router/src/release/1.8.0/" target="_blank"
+                rel="noopener noreferrer">
+                Abrir rama
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                </svg>
+              </a>
+            </td>
+            <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+          </tr>
+          <tr>
+            <td>
+              <strong>refund-service</strong>
+              <div class="muted note">yappy-trnxd-backend-refund-service</div>
+            </td>
+            <td>
+              <code class="branch">feature/rev-router-fix</code>
+              <div class="muted note">feat: soporte reversa parcial</div>
+              <div class="row-meta"><span class="muted mono">7d4e110</span></div>
+            </td>
+            <td><span class="mono">211</span></td>
+            <td class="muted">rev 44</td>
+            <td>
+              <a class="external-link"
+                href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-refund-service/src/feature/rev-router-fix/"
+                target="_blank" rel="noopener noreferrer">
+                Abrir rama
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                </svg>
+              </a>
+            </td>
+            <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+          </tr>
+          <tr>
+            <td>
+              <strong>transactional-main</strong>
+              <div class="muted note">yappy-trnxd-backend-transactional-main</div>
+            </td>
+            <td><span class="status-missing">—</span>
+              <div class="muted note">Falta CIRCLECI_TOKEN en la config. <button type="button" class="linkish">Cómo
+                  arreglarlo</button></div>
+            </td>
+            <td><span class="mono">199</span></td>
+            <td class="muted">rev 31</td>
+            <td><span class="muted">—</span></td>
+            <td class="row-actions"></td>
+          </tr>
+          <tr>
+            <td>
+              <strong>lecture</strong>
+              <div class="muted note">yappy-trnxd-backend-lecture</div>
+            </td>
+            <td>
+              <code class="branch">develop</code>
+              <div class="muted note">merge: sync develop</div>
+              <div class="row-meta"><span class="muted mono">0f33aa1</span></div>
+            </td>
+            <td><span class="mono">205</span></td>
+            <td class="muted">rev 18</td>
+            <td>
+              <a class="external-link" href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-lecture/src/develop/"
+                target="_blank" rel="noopener noreferrer">
+                Abrir rama
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                </svg>
+              </a>
+            </td>
+            <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="section-divider">
+        <div class="env-table-title">
+          <span class="env-pill">UAT</span>
+          <span class="muted">us-east-2</span>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Repositorio</th>
+              <th>Rama desplegada</th>
+              <th>Pipeline</th>
+              <th>Task def</th>
+              <th>Bitbucket</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>commerce-router</strong>
+                <div class="muted note">yappy-trnxd-backend-commerce-router</div>
+              </td>
+              <td>
+                <code class="branch">release/1.8.0</code>
+                <div class="muted note">chore: bump release 1.8.0</div>
+                <div class="row-meta"><span class="tag-chip" title="Deploy tag: uat-210">uat-210</span><span
+                    class="muted mono">91ab2cf</span></div>
+              </td>
+              <td><span class="mono">210</span>
+                <div class="muted note">desde <span class="mono">210</span></div>
+              </td>
+              <td class="muted">rev 40</td>
+              <td><a class="external-link"
+                  href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-commerce-router/src/release/1.8.0/"
+                  target="_blank" rel="noopener noreferrer">Abrir rama <svg viewBox="0 0 16 16" fill="none"
+                    stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                  </svg></a></td>
+              <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+            </tr>
+            <tr>
+              <td><strong>refund-router</strong>
+                <div class="muted note">yappy-trnxd-backend-refund-router</div>
+              </td>
+              <td>
+                <code class="branch">release/1.8.0</code>
+                <div class="muted note">chore: bump release 1.8.0</div>
+                <div class="row-meta"><span class="tag-chip">uat-208</span><span class="muted mono">91ab2cf</span></div>
+              </td>
+              <td><span class="mono">208</span>
+                <div class="muted note">desde <span class="mono">208</span></div>
+              </td>
+              <td class="muted">rev 13</td>
+              <td><a class="external-link"
+                  href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-refund-router/src/release/1.8.0/"
+                  target="_blank" rel="noopener noreferrer">Abrir rama <svg viewBox="0 0 16 16" fill="none"
+                    stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                  </svg></a></td>
+              <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+            </tr>
+            <tr>
+              <td><strong>refund-service</strong>
+                <div class="muted note">yappy-trnxd-backend-refund-service</div>
+              </td>
+              <td>
+                <code class="branch">release/1.8.0</code>
+                <div class="muted note">chore: bump release 1.8.0</div>
+                <div class="row-meta"><span class="tag-chip">uat-211</span><span class="muted mono">91ab2cf</span></div>
+              </td>
+              <td><span class="mono">211</span>
+                <div class="muted note">desde <span class="mono">211</span></div>
+              </td>
+              <td class="muted">rev 45</td>
+              <td><a class="external-link"
+                  href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-refund-service/src/release/1.8.0/"
+                  target="_blank" rel="noopener noreferrer">Abrir rama <svg viewBox="0 0 16 16" fill="none"
+                    stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                  </svg></a></td>
+              <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+            </tr>
+            <tr>
+              <td><strong>transactional-main</strong>
+                <div class="muted note">yappy-trnxd-backend-transactional-main</div>
+              </td>
+              <td>
+                <code class="branch">release/1.7.2</code>
+                <div class="muted note">fix: hotfix timeout</div>
+                <div class="row-meta"><span class="tag-chip">uat-199</span><span class="muted mono">b22cc10</span></div>
+              </td>
+              <td><span class="mono">199</span>
+                <div class="muted note">desde <span class="mono">199</span></div>
+              </td>
+              <td class="muted">rev 32</td>
+              <td><a class="external-link"
+                  href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-transactional-main/src/release/1.7.2/"
+                  target="_blank" rel="noopener noreferrer">Abrir rama <svg viewBox="0 0 16 16" fill="none"
+                    stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                  </svg></a></td>
+              <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+            </tr>
+            <tr>
+              <td><strong>lecture</strong>
+                <div class="muted note">yappy-trnxd-backend-lecture</div>
+              </td>
+              <td><span class="status-missing">—</span>
+                <div class="muted note">ECS no tiene la familia en us-east-2 para este ambiente.</div>
+              </td>
+              <td><span class="muted">—</span></td>
+              <td class="muted">—</td>
+              <td><span class="muted">—</span></td>
+              <td class="row-actions"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- RESULTADO SINGLE-REPO (retrocompatibilidad) -->
+    <div class="panel" id="results-repo" style="display:none">
+      <div class="section-title">
+        <strong>payment-aggregator</strong>
+        <span class="muted">grupo trnxd · backend · cluster capabilities</span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Ambiente</th>
+            <th>Región</th>
+            <th>Rama desplegada</th>
+            <th>Pipeline</th>
+            <th>Task def</th>
+            <th>Bitbucket</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>QA</strong></td>
+            <td class="muted">us-west-1</td>
+            <td><code class="branch">feature/xyz</code>
+              <div class="row-meta"><span class="muted mono">abc1234</span></div>
+            </td>
+            <td><span class="mono">210</span></td>
+            <td class="muted">rev 39</td>
+            <td><a class="external-link"
+                href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-payment-aggregator/src/feature/xyz/"
+                target="_blank" rel="noopener noreferrer">Abrir rama <svg viewBox="0 0 16 16" fill="none"
+                  stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                </svg></a></td>
+            <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+          </tr>
+          <tr>
+            <td><strong>UAT</strong></td>
+            <td class="muted">us-east-2</td>
+            <td><code class="branch">release/1.8.0</code>
+              <div class="row-meta"><span class="tag-chip">uat-210</span><span class="muted mono">91ab2cf</span></div>
+            </td>
+            <td><span class="mono">210</span>
+              <div class="muted note">desde <span class="mono">210</span></div>
+            </td>
+            <td class="muted">rev 40</td>
+            <td><a class="external-link"
+                href="https://bitbucket.org/bg-ti/yappy-trnxd-backend-payment-aggregator/src/release/1.8.0/"
+                target="_blank" rel="noopener noreferrer">Abrir rama <svg viewBox="0 0 16 16" fill="none"
+                  stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                </svg></a></td>
+            <td class="row-actions"><button type="button" class="secondary sm">Copiar rama</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <script>
+    function selectedEnvs() {
+      return [...document.querySelectorAll('#env-list .env-item.selected')];
+    }
+
+    function updateEnvHint() {
+      const all = document.querySelectorAll('#env-list .env-item').length;
+      const sel = selectedEnvs().length;
+      const hint = document.getElementById('env-hint');
+      if (sel === 0) hint.textContent = 'Sin marcar: no hay nada que consultar.';
+      else if (sel === all) hint.textContent = `Se consultan los ${all} ambientes de la configuración.`;
+      else hint.textContent = `Se consultan ${sel} de ${all} ambientes.`;
+    }
+
+    function toggleEnv(btn) {
+      const on = btn.classList.toggle('selected');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      updateEnvHint();
+    }
+
+    function setAllEnvs(all) {
+      document.querySelectorAll('#env-list .env-item').forEach((btn) => {
+        btn.classList.toggle('selected', all);
+        btn.setAttribute('aria-pressed', all ? 'true' : 'false');
+      });
+      updateEnvHint();
+    }
+
+    function setMode(mode) {
+      const isFlow = mode === 'flow';
+      document.getElementById('mode-repo').style.display = isFlow ? 'none' : '';
+      document.getElementById('mode-flow').style.display = isFlow ? '' : 'none';
+      document.getElementById('results-flow').style.display = isFlow ? '' : 'none';
+      document.getElementById('results-repo').style.display = isFlow ? 'none' : '';
+    }
+
+    function selectFlow(v) { /* mock */ }
+
+    // El mock arranca mostrando el modo flujo, que es el cambio nuevo.
+    document.querySelector('input[name="mode"][value="flow"]').checked = true;
+    setMode('flow');
+    updateEnvHint();
+  </script>
+</body>
+
+</html>

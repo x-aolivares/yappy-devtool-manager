@@ -122,10 +122,10 @@
           <tr>
             <th>Ambiente</th>
             <th>Región</th>
-            <th>Rama desplegada</th>
-            <th>Pipeline</th>
+            <th>Rama</th>
+            <th>Bitbucket</th>
             <th>Task def</th>
-            <th></th>
+            <th>Pipeline</th>
           </tr>
         </thead>
         <tbody>
@@ -138,21 +138,6 @@
               <td>
                 @if (row.branch) {
                   <code class="branch">{{ row.branch }}</code>
-                  @if (row.commit_subject) {
-                    <div class="muted note" [title]="row.commit_subject">
-                      {{ row.commit_subject }}
-                    </div>
-                  }
-                  <div class="row-meta">
-                    @if (row.tag) {
-                      <span class="tag-chip" [title]="'Deploy tag: ' + row.tag">
-                        {{ row.tag }}
-                      </span>
-                    }
-                    @if (row.commit) {
-                      <span class="muted mono">{{ row.commit.slice(0, 7) }}</span>
-                    }
-                  </div>
                 } @else {
                   <span class="muted">—</span>
                 }
@@ -168,8 +153,60 @@
                 }
               </td>
               <td>
+                @if (row.bitbucket_branch_url) {
+                  <a
+                    class="external-link"
+                    [href]="row.bitbucket_branch_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Abrir rama
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                    </svg>
+                  </a>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>
+                @if (row.task_definition_revision != null) {
+                  @if (row.task_definition_url) {
+                    <a
+                      class="external-link"
+                      [href]="row.task_definition_url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      rev {{ row.task_definition_revision }}
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                      </svg>
+                    </a>
+                  } @else {
+                    <span class="muted">rev {{ row.task_definition_revision }}</span>
+                  }
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>
                 @if (row.pipeline_id != null) {
-                  <span class="mono">{{ row.pipeline_id }}</span>
+                  @if (row.pipeline_url) {
+                    <a
+                      class="external-link mono"
+                      [href]="row.pipeline_url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {{ row.pipeline_id }}
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                      </svg>
+                    </a>
+                  } @else {
+                    <span class="mono">{{ row.pipeline_id }}</span>
+                  }
                   @if (row.branch_from_pipeline != null) {
                     <div class="muted note">
                       desde <span class="mono">{{ row.branch_from_pipeline }}</span>
@@ -177,18 +214,6 @@
                   }
                 } @else {
                   <span class="muted">—</span>
-                }
-              </td>
-              <td class="muted">
-                @if (row.task_definition_revision != null) {
-                  rev {{ row.task_definition_revision }}
-                } @else {
-                  —
-                }
-              </td>
-              <td class="row-actions">
-                @if (row.branch) {
-                  <app-copy-button [text]="row.branch" label="Rama" />
                 }
               </td>
             </tr>

@@ -273,3 +273,51 @@ def test_la_config_se_resuelve_una_vez_por_fila(monkeypatch):
 
     assert row["status"] == "circleci_unavailable"
     assert calls == [], "se resolvió la config aunque ya se le pasó una"
+
+
+def test_las_urls_se_construyen_con_lo_ya_resuelto(sin_circleci, monkeypatch):
+    """Pipeline y task def se pueden linkear sin esperar a CircleCI."""
+    monkeypatch.setattr(
+        Config,
+        "with_env",
+        classmethod(lambda cls, env: _Cfg(env=env, region="us-west-1")),
+    )
+
+    row = ecs_branch.environment_deployment("repo", "qa", PARAMETERS)
+
+    assert row["pipeline_url"] == (
+        "https://app.circleci.com/pipelines/bb/bg-ti/repo/210"
+    )
+    assert row["task_definition_url"] == (
+        "https://us-west-1.console.aws.amazon.com/ecs/v2/task-definitions/"
+        "yappy-trnxd-payment-aggregator-qa-family/39/containers?region=us-west-1"
+    )
+    # Sin CIRCLECI_TOKEN no se resuelve la rama, así que no hay link a Bitbucket.
+    assert row["bitbucket_branch_url"] is None
+
+
+def test_la_rama_conocida_genera_el_link_de_bitbucket(sin_circleci, monkeypatch):
+    monkeypatch.setattr(
+        Config,
+        "with_env",
+        classmethod(lambda cls, env: _Cfg(env=env, CIRCLECI_TOKEN="t")),
+    )
+    monkeypatch.setattr(
+        ecs_branch,
+        "pipeline_source",
+        lambda cfg, repo, pipeline_id: {
+            "branch": "feature/rev-router-fix",
+            "commit": "abc1234",
+            "commit_subject": "fix",
+            "tag": None,
+            "source_pipeline_id": None,
+            "branch_from_pipeline": None,
+        },
+    )
+
+    row = ecs_branch.environment_deployment("repo", "qa", PARAMETERS)
+
+    assert row["status"] == "ok"
+    assert row["bitbucket_branch_url"] == (
+        "https://bitbucket.org/bg-ti/repo/src/feature/rev-router-fix/"
+    )

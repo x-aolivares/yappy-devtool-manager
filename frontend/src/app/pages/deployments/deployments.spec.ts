@@ -426,40 +426,36 @@ describe('DeploymentsPage', () => {
     expect(link?.getAttribute('rel')).toContain('noopener');
   });
 
-  it('sólo ofrece copiar la rama de una fila que la tiene', async () => {
-    const { el } = await consultar('repo');
+  it('los links salen con la URL que trae la fila', async () => {
+    answer = () =>
+      Promise.resolve({
+        ...OK,
+        environments: [
+          {
+            ...OK.environments[0],
+            bitbucket_branch_url:
+              'https://bitbucket.org/bg-ti/yappy-trnxd-backend-payment-aggregator/src/feature/xyz/',
+            task_definition_url:
+              'https://us-west-1.console.aws.amazon.com/ecs/v2/task-definitions/fam/39/containers?region=us-west-1',
+          },
+        ],
+      });
 
-    const botones = el.querySelectorAll('app-copy-button');
-    expect(botones.length).toBe(1);
+    const { el } = await consultar('repo');
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('tbody a.external-link')].map(
+      (a) => a.href,
+    );
+
+    expect(links).toContain(
+      'https://bitbucket.org/bg-ti/yappy-trnxd-backend-payment-aggregator/src/feature/xyz/',
+    );
+    expect(links).toContain(
+      'https://us-west-1.console.aws.amazon.com/ecs/v2/task-definitions/fam/39/containers?region=us-west-1',
+    );
+    expect(links).toContain('https://app.circleci.com/pipelines/bb/bg-ti/repo/210');
   });
 
-  it('muestra el mensaje del commit y el SHA corto debajo de la rama', async () => {
-    // El mensaje es lo que dice qué cambió; el SHA corto identifica sin comer
-    // media fila. El `title` lleva el mensaje entero porque acá va recortado.
-    answer = () => Promise.resolve(OK_WITH_SUBJECT);
-
-    const { el } = await consultar('repo');
-
-    const fila = el.querySelector('tbody tr')!;
-    expect(fila.textContent).toContain('fix: una cosa puntual');
-    expect(fila.textContent).toContain('ca67134');
-    expect(fila.textContent).not.toContain('ca67134f650e362133e51a9ffdb8e5ddc7fa53a5');
-  });
-
-  it('una fila sin mensaje de commit no inventa la línea', async () => {
-    const { el } = await consultar('repo');
-
-    // La fila de OK tiene `commit` pero no `commit_subject`: el SHA se muestra y
-    // el mensaje no. Ningún elemento con `title` sin contenido, que sería una
-    // pista falsa al pasar el mouse.
-    const fila = el.querySelectorAll('tbody tr')[0];
-    expect(fila.querySelector('.row-meta .mono')!.textContent).toBe('abc1234');
-    expect(fila.querySelectorAll('[title]').length).toBe(0);
-  });
-
-  it('una fila desplegada por tag muestra el tag y de qué pipeline vino', async () => {
-    // UAT/STG/PROD: el pipeline lo levanta `git push uat-210` y no trae rama.
-    // La fila tiene que decir de dónde salió la rama, o parece que no se sabe.
+  it('una fila desplegada por tag muestra de qué pipeline vino la rama', async () => {
     answer = () =>
       Promise.resolve({
         ...OK,
@@ -474,18 +470,13 @@ describe('DeploymentsPage', () => {
 
     const { el } = await consultar('repo');
 
-    const fila = el.querySelector('tbody tr')!;
-    expect(fila.querySelector('.tag-chip')!.textContent).toContain('uat-210');
-    expect(fila.textContent).toContain('desde');
-    expect(fila.textContent).toContain('210');
+    expect(el.querySelector('tbody tr')!.textContent).toContain('desde');
+    expect(el.querySelector('tbody tr')!.textContent).toContain('210');
   });
 
   it('una fila de webhook no muestra "desde" porque no hay tag', async () => {
-    // QA/DEV llegan por webhook: la rama viene del mismo pipeline. Poner un
-    // "desde 210" ahí sería ruido.
     const { el } = await consultar('repo');
 
-    expect(el.querySelector('.tag-chip')).toBeNull();
     expect(el.querySelector('tbody tr')!.textContent).not.toContain('desde');
   });
 

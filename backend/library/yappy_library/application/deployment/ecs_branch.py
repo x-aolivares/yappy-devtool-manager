@@ -380,6 +380,8 @@ def environment_deployment(
         "source_pipeline_id": None,
         "branch_from_pipeline": None,
         "pipeline_url": None,
+        "task_definition_url": None,
+        "bitbucket_branch_url": None,
         "message": None,
     }
     try:
@@ -408,6 +410,11 @@ def environment_deployment(
         return row
     row["task_definition_revision"] = revision
     row["image"] = image
+    if cfg.region:
+        row["task_definition_url"] = (
+            f"https://{cfg.region}.console.aws.amazon.com/ecs/v2/task-definitions/"
+            f"{family}/{revision}/containers?region={cfg.region}"
+        )
 
     pipeline_id = pipeline_id_from_image(image)
     if pipeline_id is None:
@@ -420,6 +427,9 @@ def environment_deployment(
         )
         return row
     row["pipeline_id"] = pipeline_id
+    row["pipeline_url"] = (
+        f"https://app.circleci.com/pipelines/{circleci_slug_prefix(cfg)}{repo}/{pipeline_id}"
+    )
 
     try:
         source = pipeline_source(cfg, repo, pipeline_id)
@@ -427,6 +437,11 @@ def environment_deployment(
         row.update(status=exc.status, message=exc.message)
         return row
     row.update(status="ok", message=None, **source)
+    branch = row.get("branch")
+    if branch:
+        row["bitbucket_branch_url"] = (
+            f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}/src/{branch}/"
+        )
     return row
 
 

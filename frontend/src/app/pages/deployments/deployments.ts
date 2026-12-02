@@ -8,7 +8,6 @@ import { explainDeploymentFailure, FailureExplained } from '../../core/deploymen
 import { awsEnvironments } from '../../core/format';
 import { CancelSlot, isCancellation } from '../../core/cancel';
 import { BusyModal } from '../../components/busy-modal/busy-modal';
-import { CopyButton } from '../../components/copy-button/copy-button';
 import { EnvPicker } from '../../components/env-picker/env-picker';
 import { NoticeModal } from '../../components/notice-modal/notice-modal';
 import { RepoPicker } from '../../components/repo-picker/repo-picker';
@@ -27,7 +26,7 @@ import { copyText } from '../../core/copy';
  */
 @Component({
   selector: 'app-deployments-page',
-  imports: [BusyModal, CopyButton, NoticeModal, EnvPicker, RepoPicker],
+  imports: [BusyModal, NoticeModal, EnvPicker, RepoPicker],
   templateUrl: './deployments.html',
 })
 export class DeploymentsPage {
