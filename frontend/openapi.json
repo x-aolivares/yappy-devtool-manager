@@ -3151,7 +3151,7 @@
           "status": {
             "type": "string",
             "title": "Status",
-            "description": "ok | not_applicable | no_task_definition | no_container | no_pipeline_id | circleci_unavailable | bitbucket_unavailable | error"
+            "description": "ok | not_applicable | no_task_definition | no_container | ecs_unavailable | no_pipeline_id | circleci_unavailable | bitbucket_unavailable | error"
           },
           "task_definition_family": {
             "anyOf": [

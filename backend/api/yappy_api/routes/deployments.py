@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 
 from yappy_library.application.deployment import ecs_branch, repos
@@ -19,6 +21,8 @@ from ..schemas import (
 )
 
 router = APIRouter(tags=["deployments"])
+
+logger = logging.getLogger(__name__)
 
 
 def _aws_environments(only: list[str] | None = None) -> list[str]:
@@ -63,6 +67,16 @@ def api_deployment_branches(request: DeploymentsBranchesRequest):
         # every row would carry the same message. That is a failure of the
         # request, not of one environment.
         raise HTTPException(status_code=502, detail=exc.message) from exc
+    except Exception as exc:  # noqa: BLE001 - red de seguridad de la ruta
+        # Red de seguridad: cualquier excepción que no esté prevista sale como un
+        # 500 sin cuerpo, y en la pantalla eso se ve como "Internal Server Error"
+        # en cada renglón de la tabla — sin decir qué falló. El traceback igual
+        # va a la consola, que es donde se diagnostica.
+        logger.exception("Fallo inesperado al consultar '%s'", request.repo)
+        raise HTTPException(
+            status_code=502,
+            detail=f"No se pudo consultar '{request.repo}': {exc}",
+        ) from exc
 
 
 def _repos_response(

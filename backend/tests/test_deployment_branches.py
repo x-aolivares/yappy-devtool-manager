@@ -114,6 +114,50 @@ class _FakeEcs:
         }
 
 
+def test_un_endpoint_de_ecs_caído_no_se_escapa_de_la_fila(monkeypatch):
+    """El emulador apagado es un motivo de fila, no una excepción que rompe la request.
+
+    `EndpointConnectionError` es hermana de `ClientError`, así que el `except`
+    viejo no la veía: se escapaba de `environment_deployment` y la ruta la
+    devolvía como un 500 sin cuerpo — "Internal Server Error" en cada renglón.
+    """
+    from botocore.exceptions import EndpointConnectionError
+
+    def _boom(service, cfg):
+        raise EndpointConnectionError(
+            endpoint_url="https://127.0.0.1:9297/", error=ConnectionRefusedError()
+        )
+
+    monkeypatch.setattr(aws_clients, "client_for_cfg", _boom)
+
+    with pytest.raises(DeploymentUnresolved) as exc:
+        ecs_branch.deployed_task_definition(_Cfg(region="us-east-1"), "fam", "svc")
+
+    assert exc.value.status == "ecs_unavailable"
+    assert "us-east-1" in exc.value.message
+
+
+def test_un_fallo_de_red_al_describir_también_es_una_fila(ecs_client):
+    """Lo mismo pero en el `describe_task_definition`, no al construir el cliente."""
+
+    from botocore.exceptions import EndpointConnectionError
+
+    class _Caido:
+        exceptions = type("E", (), {"ClientError": type("ClientError", (Exception,), {})})
+
+        def describe_task_definition(self, **kwargs):
+            raise EndpointConnectionError(
+                endpoint_url="https://127.0.0.1:9297/", error=ConnectionRefusedError()
+            )
+
+    ecs_client(_Caido())
+
+    with pytest.raises(DeploymentUnresolved) as exc:
+        ecs_branch.deployed_task_definition(_Cfg(region="us-east-1"), "fam", "svc")
+
+    assert exc.value.status == "ecs_unavailable"
+
+
 @pytest.fixture
 def ecs_client(monkeypatch):
     """Engancha el cliente de ECS sin tocar boto3 de verdad."""

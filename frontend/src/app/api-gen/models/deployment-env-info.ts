@@ -20,7 +20,7 @@ export interface DeploymentEnvInfo {
   source_pipeline_id?: (number | null);
 
   /**
-   * ok | not_applicable | no_task_definition | no_container | no_pipeline_id | circleci_unavailable | bitbucket_unavailable | error
+   * ok | not_applicable | no_task_definition | no_container | ecs_unavailable | no_pipeline_id | circleci_unavailable | bitbucket_unavailable | error
    */
   status: string;
   tag?: (string | null);

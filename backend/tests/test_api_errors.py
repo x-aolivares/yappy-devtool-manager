@@ -158,6 +158,37 @@ def test_a_duplicate_item_is_a_409_and_not_a_500():
     assert response.status_code == 409
 
 
+def test_un_fallo_inesperado_de_las_ramas_es_un_502_con_motivo():
+    """Un 500 sin cuerpo se lee "Internal Server Error" en cada fila de la tabla.
+
+    La ruta de ramas camina cuatro sistemas externos y cualquiera de ellos puede
+    tirar algo que no está previsto. Que salga como 500 genérico hace que la
+    pantalla muestre el mismo texto en todos los renglones sin decir qué falló.
+    """
+    from fastapi.testclient import TestClient
+
+    from yappy_api.app import app
+    from yappy_library.application.deployment import ecs_branch
+
+    client = TestClient(app, raise_server_exceptions=False)
+
+    original = ecs_branch.deployment_report
+
+    def _boom(repo, envs):
+        raise RuntimeError("kaboom")
+
+    ecs_branch.deployment_report = _boom
+    try:
+        response = client.post(
+            "/api/deployments/branches", json={"repo": "repo-x", "envs": ["qa"]}
+        )
+    finally:
+        ecs_branch.deployment_report = original
+
+    assert response.status_code == 502
+    assert "kaboom" in response.json()["detail"]
+
+
 # --- el contrato de la entrada ---------------------------------------------
 
 

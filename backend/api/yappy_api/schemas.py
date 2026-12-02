@@ -547,7 +547,7 @@ class DeploymentEnvInfo(BaseModel):
     status: str = Field(
         ...,
         description="ok | not_applicable | no_task_definition | no_container | "
-        "no_pipeline_id | circleci_unavailable | bitbucket_unavailable | error",
+        "ecs_unavailable | no_pipeline_id | circleci_unavailable | bitbucket_unavailable | error",
     )
     task_definition_family: str | None = None
     task_definition_revision: int | None = None

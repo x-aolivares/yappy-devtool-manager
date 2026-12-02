@@ -153,6 +153,16 @@ def pipeline_id_from_image(image: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def _ecs_unreachable(cfg, exc: Exception) -> str:
+    """Motivo de fila cuando no se pudo *hablar* con ECS, como oposición a que ECS no tenga la familia.
+
+    El caso real es el emulador local apagado: `qa` apunta a
+    `https://127.0.0.1:9297` y la conexión rechazada es `EndpointConnectionError`.
+    Decir "no tiene la familia" mandaría a corregir algo que está bien.
+    """
+    return f"No se pudo consultar ECS en {cfg.region}: {exc}"
+
+
 def deployed_task_definition(cfg, family: str, service_name: str) -> tuple[int, str]:
     """Revisión activa y del container del servicio de esa familia.
 
@@ -160,7 +170,18 @@ def deployed_task_definition(cfg, family: str, service_name: str) -> tuple[int, 
     consola; sin ella no se puede contrastar el resultado contra lo que ve la
     persona del otro lado.
     """
-    ecs = aws_clients.client_for_cfg("ecs", cfg)
+    # `BotoCoreError` y no `ClientError`: el emulador apagado, el perfil inexistente
+    # o las credenciales faltantes tiran `EndpointConnectionError`/`ProfileNotFound`,
+    # que son hermanas de `ClientError` y NO de sus hijas. Sin este catch la excepción
+    # se escapa de la fila y la ruta la devuelve como un 500 sin cuerpo — que en la
+    # pantalla se ve como "Internal Server Error" en cada renglón de la tabla.
+    from botocore.exceptions import BotoCoreError
+
+    try:
+        ecs = aws_clients.client_for_cfg("ecs", cfg)
+    except BotoCoreError as exc:
+        raise DeploymentUnresolved("ecs_unavailable", _ecs_unreachable(cfg, exc)) from exc
+
     try:
         described = ecs.describe_task_definition(taskDefinition=family)["taskDefinition"]
     except ecs.exceptions.ClientError as exc:
@@ -169,6 +190,8 @@ def deployed_task_definition(cfg, family: str, service_name: str) -> tuple[int, 
             f"ECS no tiene la familia '{family}' en {cfg.region}. "
             f"El servicio puede no existir en este ambiente todavía.",
         ) from exc
+    except BotoCoreError as exc:
+        raise DeploymentUnresolved("ecs_unavailable", _ecs_unreachable(cfg, exc)) from exc
 
     # El container del servicio, NO el primero: las task definitions de estos
     # proyectos traen sidecars (cloudwatch-agent, y a veces el de_NEW_RELIC) y
