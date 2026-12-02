@@ -290,7 +290,7 @@ def test_las_urls_se_construyen_con_lo_ya_resuelto(sin_circleci, monkeypatch):
     )
     assert row["task_definition_url"] == (
         "https://us-west-1.console.aws.amazon.com/ecs/v2/task-definitions/"
-        "yappy-trnxd-payment-aggregator-qa-family/39/containers?region=us-west-1"
+        "yappy-trnxd-payment-aggregator-qa-family/39?region=us-west-1"
     )
     # Sin CIRCLECI_TOKEN no se resuelve la rama, así que no hay link a Bitbucket.
     assert row["bitbucket_branch_url"] is None

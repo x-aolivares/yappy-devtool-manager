@@ -1556,6 +1556,21 @@ td .diff-link {
   border: none;
 }
 
+.external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.external-link svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
 /* Pasos del aviso: el orden importa porque el arreglo es una secuencia. */
 .notice-steps {
   margin: 0.75rem 0 0;

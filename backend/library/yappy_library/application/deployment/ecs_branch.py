@@ -25,6 +25,7 @@ from typing import Any
 import json
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -436,7 +437,7 @@ def environment_deployment(
     if cfg.region:
         row["task_definition_url"] = (
             f"https://{cfg.region}.console.aws.amazon.com/ecs/v2/task-definitions/"
-            f"{family}/{revision}/containers?region={cfg.region}"
+            f"{family}/{revision}?region={cfg.region}"
         )
 
     pipeline_id = pipeline_id_from_image(image)
@@ -462,8 +463,9 @@ def environment_deployment(
     row.update(status="ok", message=None, **source)
     branch = row.get("branch")
     if branch:
+        encoded_branch = urllib.parse.quote(branch, safe="/")
         row["bitbucket_branch_url"] = (
-            f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}/src/{branch}/"
+            f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}/src/{encoded_branch}/"
         )
     return row
 
