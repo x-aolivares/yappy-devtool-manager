@@ -8,8 +8,11 @@ from yappy_library.application.deployment import ecs_branch, repos
 from yappy_library.application.deployment.ecs_branch import DeploymentUnresolved
 from yappy_library.config import Config
 
-from .. import repo_catalog
+from .. import deployment_flows, repo_catalog
 from ..schemas import (
+    DeploymentFlow,
+    DeploymentFlowUpsert,
+    DeploymentFlowsResponse,
     DeploymentReposResponse,
     DeploymentsBranchesRequest,
     DeploymentsBranchesResponse,
@@ -112,3 +115,36 @@ def api_deployment_repos(refresh: bool = False):
         repo_catalog.write(workspace, repositories),
         stale=False,
     )
+
+
+@router.get("/api/deployments/flows", response_model=DeploymentFlowsResponse)
+def list_deployment_flows() -> DeploymentFlowsResponse:
+    """Saved deployment flows. Python reads them to know which repos compose a flow."""
+    return DeploymentFlowsResponse(flows=[DeploymentFlow(**f) for f in deployment_flows.list_flows()])
+
+
+@router.post("/api/deployments/flows", response_model=DeploymentFlow)
+def create_deployment_flow(payload: DeploymentFlowUpsert) -> DeploymentFlow:
+    try:
+        return DeploymentFlow(**deployment_flows.create_flow(payload.name, payload.repos))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/api/deployments/flows/{flow_id}", response_model=DeploymentFlow)
+def update_deployment_flow(flow_id: str, payload: DeploymentFlowUpsert) -> DeploymentFlow:
+    try:
+        return DeploymentFlow(**deployment_flows.update_flow(flow_id, payload.name, payload.repos))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"No existe el flujo '{flow_id}'.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/api/deployments/flows/{flow_id}")
+def delete_deployment_flow(flow_id: str) -> dict:
+    try:
+        deployment_flows.delete_flow(flow_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"No existe el flujo '{flow_id}'.") from exc
+    return {"deleted": True, "id": flow_id}

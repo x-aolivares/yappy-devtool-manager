@@ -1,8 +1,22 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { Api } from '../../api-gen/api';
-import { listDeploymentBranches, listDeploymentRepos } from '../../api-gen/functions';
-import { DeploymentsBranchesRequest, DeploymentsBranchesResponse, DeploymentReposResponse } from '../../api-gen/models';
+import {
+  createDeploymentFlowApiDeploymentsFlowsPost,
+  deleteDeploymentFlowApiDeploymentsFlowsFlowIdDelete,
+  listDeploymentBranches,
+  listDeploymentFlowsApiDeploymentsFlowsGet,
+  listDeploymentRepos,
+  updateDeploymentFlowApiDeploymentsFlowsFlowIdPut,
+} from '../../api-gen/functions';
+import {
+  DeploymentFlow,
+  DeploymentFlowUpsert,
+  DeploymentFlowsResponse,
+  DeploymentReposResponse,
+  DeploymentsBranchesRequest,
+  DeploymentsBranchesResponse,
+} from '../../api-gen/models';
 import { abortCtx } from '../cancel';
 
 /**
@@ -90,5 +104,21 @@ export class DeploymentService {
       // Sin espacio en el navegador el catálogo igual funciona: sólo se pierde
       // el pintado instantáneo de la próxima carga.
     }
+  }
+
+  listFlows(): Promise<DeploymentFlowsResponse> {
+    return this.api.invoke(listDeploymentFlowsApiDeploymentsFlowsGet, {});
+  }
+
+  createFlow(body: DeploymentFlowUpsert): Promise<DeploymentFlow> {
+    return this.api.invoke(createDeploymentFlowApiDeploymentsFlowsPost, { body });
+  }
+
+  updateFlow(flowId: string, body: DeploymentFlowUpsert): Promise<DeploymentFlow> {
+    return this.api.invoke(updateDeploymentFlowApiDeploymentsFlowsFlowIdPut, { flow_id: flowId, body });
+  }
+
+  deleteFlow(flowId: string): Promise<void> {
+    return this.api.invoke(deleteDeploymentFlowApiDeploymentsFlowsFlowIdDelete, { flow_id: flowId }).then(() => undefined);
   }
 }

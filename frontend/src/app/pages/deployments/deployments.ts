@@ -1,6 +1,12 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DeploymentsBranchesResponse, DeploymentEnvInfo, EnvironmentInfo } from '../../api-gen/models';
+import {
+  DeploymentFlow,
+  DeploymentFlowUpsert,
+  DeploymentsBranchesResponse,
+  DeploymentEnvInfo,
+  EnvironmentInfo,
+} from '../../api-gen/models';
 import { DeploymentService } from '../../core/services/deployment.service';
 import { EnvironmentService } from '../../core/services/environment.service';
 import { toApiError } from '../../core/services/api-error';
@@ -13,228 +19,440 @@ import { NoticeModal } from '../../components/notice-modal/notice-modal';
 import { RepoPicker } from '../../components/repo-picker/repo-picker';
 import { copyText } from '../../core/copy';
 
-/**
- * Qué rama está desplegada en cada ambiente, para un repo de ECS/Fargate.
- *
- * La respuesta son filas, no un veredicto: el backend camina repo ->
- * parameters.json -> ECS -> CircleCI y cada salto puede fallar por su cuenta.
- * Un ambiente sin desplegar y un ambiente sin token de CircleCI son cosas
- * distintas y la tabla las muestra distintas.
- *
- * Sólo ECS/Fargate. Un proyecto que no sea de ECS tiene otra cadena (y otro
- * nombre de familia) y queda fuera hasta que haya que hacerlo.
- */
+type DeploymentMode = 'repo' | 'flow';
+
+interface FlowDraft {
+  id: string | null;
+  name: string;
+  repos: string[];
+}
+
+interface FlowEnvRow {
+  repo: string;
+  row: DeploymentEnvInfo | null;
+  error: string | null;
+}
+
+interface FlowEnvGroup {
+  env: string;
+  region: string | null;
+  rows: FlowEnvRow[];
+}
+
 @Component({
   selector: 'app-deployments-page',
+  standalone: true,
   imports: [BusyModal, NoticeModal, EnvPicker, RepoPicker],
   templateUrl: './deployments.html',
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+  },
 })
 export class DeploymentsPage {
-  private readonly deployments = inject(DeploymentService);
-  private readonly environmentService = inject(EnvironmentService);
+  private readonly api = inject(DeploymentService);
+  private readonly envApi = inject(EnvironmentService);
+  private readonly slot = new CancelSlot();
 
-  readonly repo = signal('');
-  readonly environments = signal<EnvironmentInfo[] | null>(null);
-  /** Vacío = todos los que estén en la configuración. Ver `envsToQuery`. */
-  readonly envs = signal<string[]>([]);
-  readonly busy = signal(false);
-  readonly failure = signal<FailureExplained | null>(null);
-  readonly copied = signal(false);
-  readonly result = signal<DeploymentsBranchesResponse | null>(null);
+  mode = signal<DeploymentMode>('repo');
 
-  /**
-   * El catálogo de repositorios del workspace, para ofrecer mientras se escribe.
-   *
-   * `null` es "todavía no se supo" — ni cargando ni falló: es el estado inicial
-   * y el de un backend que no contestó sin copia guardada. La lista viene del
-   * backend, que es el que decide si hay que volver a preguntarle a Bitbucket
-   * (TTL de 24 h) o si alcanza con lo guardado.
-   */
-  readonly repos = signal<string[] | null>(null);
-  readonly reposFetchedAt = signal<string | null>(null);
-  /** La lista es la caché vieja: la consulta a Bitbucket falló al actualizar. */
-  readonly reposStale = signal(false);
-  readonly reposError = signal<string | null>(null);
-  readonly reposLoading = signal(false);
+  repo = signal('');
+  busy = signal(false);
+  data = signal<DeploymentsBranchesResponse | null>(null);
+  result = this.data;
+  error = signal('');
+  failure = signal<FailureExplained | null>(null);
+  copied = signal(false);
 
-  /**
-   * La consulta en vuelo, para que el botón del modal la corte.
-   *
-   * La cadena repo → parameters.json → ECS → CircleCI son cuatro saltos y cada
-   * uno puede tardar: es de las consultas donde más se echa de menos un
-   * "cancelar". Sólo lee, así que el botón dice "Cancelar" y no "Dejar de
-   * esperar": no hay nada que el backend pueda llegar a escribir.
-   */
-  private readonly op = new CancelSlot();
+  flows = signal<DeploymentFlow[]>([]);
+  flowsError = signal('');
+  selectedFlowId = signal('');
+  flowBusy = signal(false);
+  flowError = signal('');
+  flowGroups = signal<FlowEnvGroup[]>([]);
+  flowQueriedName = signal('');
 
-  private copyTimer: ReturnType<typeof setTimeout> | null = null;
+  modalOpen = signal(false);
+  modalNotice = signal(false);
+  draft = signal<FlowDraft | null>(null);
+  draftName = signal('');
+  draftRepoSearch = signal('');
+  nameError = signal('');
+  reposErrorField = signal('');
+  savingFlow = signal(false);
 
-  readonly allSelected = computed(
-    () =>
-      (this.environments()?.length ?? 0) > 0 && this.envs().length === this.environments()!.length,
-  );
+  repos = signal<string[] | null>(null);
+  reposFetchedAt = signal<string | null>(null);
+  reposLoading = signal(false);
+  reposError = signal('');
+  reposStale = signal(false);
+
+  environments = signal<EnvironmentInfo[] | null>(null);
+  envs = signal<string[]>([]);
+  envLoading = signal(false);
+
+  availableEnvs = computed(() => awsEnvironments(this.environments() ?? []) ?? []);
+  allSelected = computed(() => {
+    const all = this.availableEnvs().map((e) => e.env);
+    const sel = this.envs();
+    return all.length > 0 && all.every((e) => sel.includes(e));
+  });
+  selectedFlow = computed(() => this.flows().find((f) => f.id === this.selectedFlowId()) ?? null);
+  canSaveFlow = computed(() => {
+    const d = this.draft();
+    if (!d) return false;
+    const name = this.draftName().trim();
+    if (!name) return false;
+    if (this.duplicateName(name, d.id)) return false;
+    return d.repos.length >= 2;
+  });
+  filteredRepoResults = computed(() => {
+    const d = this.draft();
+    if (!d) return [];
+    const term = this.draftRepoSearch().trim().toLowerCase();
+    const source = this.repos() ?? [];
+    return source.filter((r) => r.toLowerCase().includes(term)).slice(0, 8);
+  });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      if (this.copyTimer) clearTimeout(this.copyTimer);
-    });
-    // La lista de ambientes es la de `config/`, sin hardcodear nada. Si falla,
-    // el `error-box` del EnvironmentService ya lo dice en la pantalla.
-    //
-    // Sin los locales: esto pregunta por lo desplegado en ECS, y `local` es un
-    // ambiente de base de datos —se alcanza por TCP contra el MySQL de la
-    // máquina—. Ofrecerme un ambiente contra el que no hay nada desplegado es
-    // ofrecer una consulta que no puede responder.
-    this.environmentService.list().then((res) =>
-      this.environments.set(awsEnvironments(res.environments)),
-    );
+    this.loadEnvironments();
+    this.loadRepos();
+    this.loadFlows();
+    inject(DestroyRef).onDestroy(() => this.slot.cancel());
+  }
 
-    // El catálogo de repositorios va en dos pasos: primero la copia local, que
-    // pinta las sugerencias sin esperar el primer request, y después el
-    // backend, que es el único que sabe si hay que preguntarle a Bitbucket de
-    // nuevo. Si el backend no contesta, la copia se queda y el campo sigue
-    // funcionando a mano.
-    const cached = this.deployments.cachedRepos();
-    if (cached) {
-      this.repos.set(cached.repositories);
-      this.reposFetchedAt.set(cached.fetched_at ?? null);
-      this.reposStale.set(cached.stale ?? false);
+  setMode(mode: DeploymentMode): void {
+    this.mode.set(mode);
+    this.error.set('');
+    this.failure.set(null);
+    this.flowError.set('');
+    if (mode === 'flow' && this.flows().length === 0 && !this.modalOpen()) {
+      this.openCreateFlow(true);
     }
-    void this.loadRepos();
-  }
-
-  /**
-   * Trae (o actualiza) el catálogo y deja el motivo de un fallo a la vista.
-   *
-   * Un fallo acá no es un fallo de la pantalla: sólo son sugerencias. Por eso
-   * va a `reposError` y no a `failure`, que abre el modal y tapa el campo que
-   * se está usando.
-   */
-  async loadRepos(refresh = false): Promise<void> {
-    this.reposLoading.set(true);
-    try {
-      const res = await this.deployments.repos(refresh);
-      this.repos.set(res.repositories);
-      this.reposFetchedAt.set(res.fetched_at ?? null);
-      this.reposStale.set(res.stale ?? false);
-      this.reposError.set(null);
-    } catch (err) {
-      this.reposError.set(toApiError(err).message);
-    } finally {
-      this.reposLoading.set(false);
-    }
-  }
-
-  /** El botón "Actualizar": es lo único que muestra un repo creado hoy. */
-  refreshRepos(): void {
-    void this.loadRepos(true);
-  }
-
-  /**
-   * Qué tan vieja es la lista, en palabras.
-   *
-   * Un ISO crudo en el hint no le dice nada a nadie, y "hace 3 h" es lo que
-   * hace falta para decidir si conviene apretar "Actualizar".
-   */
-  reposAge(): string {
-    const iso = this.reposFetchedAt();
-    const then = iso ? new Date(iso).getTime() : NaN;
-    if (Number.isNaN(then)) return 'sin fecha';
-    const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
-    if (minutes < 1) return 'recién';
-    if (minutes < 60) return `hace ${minutes} min`;
-    const hours = Math.round(minutes / 60);
-    if (hours < 24) return `hace ${hours} h`;
-    const days = Math.round(hours / 24);
-    return `hace ${days} ${days === 1 ? 'día' : 'días'}`;
   }
 
   toggleAll(): void {
-    this.envs.set(this.allSelected() ? [] : (this.environments() ?? []).map((e) => e.env));
+    const all = this.availableEnvs().map((e) => e.env);
+    this.envs.set(this.envs().length > 0 ? [] : all);
   }
 
-  /**
-   * Los ambientes a consultar.
-   *
-   * Vacío significa "todos": es lo que deja el backend y lo que espera la
-   * pregunta habitual ("¿qué hay desplegado?"), así que no se obliga a marcar
-   * cuatro píldoras para ver algo. Un ambiente desmarcado sí se excluye — que es
-   * justo lo que se agrega acá para no pagar el viaje a una región que no se
-   * está mirando.
-   */
-  private envsToQuery(): string[] | undefined {
-    const all = (this.environments() ?? []).map((e) => e.env);
-    const wanted = this.envs().filter((env) => all.includes(env));
-    // Sin nada marcado, o con todo marcado, la decisión es del backend. La lista
-    // vacía que queda al filtrar es lo mismo: no se manda un `[]` que el backend
-    // leería como "no preguntes nada".
-    if (!wanted.length || wanted.length === all.length) return undefined;
-    return wanted;
+  loadEnvironments(): void {
+    this.envLoading.set(true);
+    this.envApi.list()
+      .then((res) => {
+        this.environments.set(awsEnvironments(res.environments) ?? []);
+      })
+      .catch((err) => {
+        this.environments.set(null);
+        this.error.set(toApiError(err).message);
+      })
+      .finally(() => this.envLoading.set(false));
   }
 
-  /**
-   * El aviso de una celda abre el mismo modal con el arreglo de ese caso.
-   *
-   * Sin esto el mensaje de la fila queda como estaba: dice qué falta pero no
-   * dónde ponerlo, y el usuario tiene que volver a preguntar.
-   */
+  private loadRepos(refresh = false): void {
+    if (!refresh) {
+      const cached = this.api.cachedRepos();
+      if (cached) this.applyRepos(cached);
+    }
+    this.reposLoading.set(true);
+    this.reposError.set('');
+    this.api.repos(refresh)
+      .then((res) => this.applyRepos(res))
+      .catch((err) => {
+        if (this.repos() !== null) {
+          this.reposStale.set(true);
+          this.reposError.set(toApiError(err).message);
+          return;
+        }
+        this.reposError.set(toApiError(err).message);
+      })
+      .finally(() => this.reposLoading.set(false));
+  }
+
+  private applyRepos(res: { repositories: string[]; fetched_at?: string | null; stale?: boolean | null }): void {
+    this.repos.set(res.repositories);
+    this.reposFetchedAt.set(res.fetched_at ?? null);
+    this.reposStale.set(!!res.stale);
+  }
+
+  refreshRepos(): void {
+    this.loadRepos(true);
+  }
+
+  reposAge(): string {
+    const iso = this.reposFetchedAt();
+    if (!iso) return 'sin fecha';
+    const delta = Date.now() - new Date(iso).getTime();
+    if (!Number.isFinite(delta) || delta < 0) return 'recién';
+    const minutes = Math.floor(delta / 60_000);
+    if (minutes < 1) return 'recién';
+    if (minutes < 60) return `hace ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `hace ${hours} h`;
+    const days = Math.floor(hours / 24);
+    return days === 1 ? 'hace 1 día' : `hace ${days} días`;
+  }
+
+  async search(): Promise<void> {
+    const repo = this.repo().trim();
+    if (!repo) {
+      this.failure.set({
+        title: 'Falta el repositorio',
+        detail: 'Elegí un repositorio para consultar.',
+        steps: [],
+      });
+      return;
+    }
+
+    this.busy.set(true);
+    this.error.set('');
+    this.failure.set(null);
+    this.data.set(null);
+    const signal = this.slot.begin();
+
+    try {
+      const known = new Set(this.availableEnvs().map((e) => e.env));
+      const selected = this.envs().filter((e) => known.has(e));
+      const res = await this.api.branches(repo, selected.length ? selected : undefined, signal);
+      if (!this.slot.finish(signal)) return;
+      this.busy.set(false);
+      this.data.set(res);
+    } catch (err) {
+      if (!this.slot.finish(signal)) return;
+      this.busy.set(false);
+      if (isCancellation(err)) return;
+      this.applyError(err, repo);
+    }
+  }
+
+  private applyError(err: unknown, _repo: string): void {
+    const apiErr = toApiError(err);
+    this.error.set(apiErr.message);
+    this.failure.set(
+      explainDeploymentFailure(err instanceof HttpErrorResponse ? err.status : undefined, apiErr.message),
+    );
+  }
+
+  cancelSearch(): void {
+    if (!this.slot.cancel()) return;
+    this.busy.set(false);
+    this.flowBusy.set(false);
+  }
+
+  cancelBusy(): void {
+    this.cancelSearch();
+  }
+
   explainRow(row: DeploymentEnvInfo): void {
     this.failure.set(explainDeploymentFailure(502, row.message ?? ''));
   }
 
-  async copySnippet(snippet: string): Promise<void> {
-    this.copied.set(await copyText(snippet));
-    if (this.copyTimer) clearTimeout(this.copyTimer);
-    this.copyTimer = setTimeout(() => this.copied.set(false), 1500);
+  copy(text: string | null | undefined): void {
+    if (text) copyText(text);
   }
 
-  search(): void {
-    const repo = this.repo().trim();
-    if (!repo) {
-      // No es un fallo del backend: va directo al modal sin pasar por `detail`.
-      this.failure.set({
-        title: 'Falta el repositorio',
-        detail: 'La consulta necesita el nombre del repo en Bitbucket.',
-        steps: [
-          'Escribí el nombre del repositorio en el campo de arriba.',
-          'Va sin el workspace: `yappy-trnxd-backend-payment-aggregator`, no `bg-ti/yappy-...`.',
-        ],
+  copySnippet(text: string): void {
+    copyText(text);
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 1500);
+  }
+
+  closeFailure(): void {
+    this.failure.set(null);
+  }
+
+  // --- Flows ---------------------------------------------------------------
+
+  loadFlows(): void {
+    this.flowsError.set('');
+    this.api.listFlows()
+      .then((res) => {
+        this.flows.set(res.flows);
+        if (!this.selectedFlowId() && res.flows.length > 0) {
+          this.selectedFlowId.set(res.flows[0].id);
+        } else if (this.selectedFlowId() && !res.flows.some((f) => f.id === this.selectedFlowId())) {
+          this.selectedFlowId.set(res.flows[0]?.id ?? '');
+        }
+      })
+      .catch((err) => {
+        this.flowsError.set(toApiError(err).message);
       });
+  }
+
+  onFlowChange(id: string): void {
+    this.selectedFlowId.set(id);
+    this.flowError.set('');
+  }
+
+  openCreateFlow(fromEmpty = false): void {
+    this.draft.set({ id: null, name: '', repos: [] });
+    this.draftName.set('');
+    this.draftRepoSearch.set('');
+    this.nameError.set('');
+    this.reposErrorField.set('');
+    this.modalNotice.set(fromEmpty);
+    this.modalOpen.set(true);
+    setTimeout(() => document.getElementById('flow-name')?.focus(), 0);
+  }
+
+  openEditFlow(): void {
+    const flow = this.selectedFlow();
+    if (!flow) return;
+    this.draft.set({ id: flow.id, name: flow.name, repos: [...flow.repos] });
+    this.draftName.set(flow.name);
+    this.draftRepoSearch.set('');
+    this.nameError.set('');
+    this.reposErrorField.set('');
+    this.modalNotice.set(false);
+    this.modalOpen.set(true);
+    setTimeout(() => document.getElementById('flow-name')?.focus(), 0);
+  }
+
+  closeModal(): void {
+    this.modalOpen.set(false);
+    this.modalNotice.set(false);
+    this.draft.set(null);
+    this.savingFlow.set(false);
+  }
+
+  onEscape(): void {
+    if (this.modalOpen()) this.closeModal();
+  }
+
+  onDraftNameChange(value: string): void {
+    this.draftName.set(value);
+    this.validateDraft();
+  }
+
+  onDraftRepoSearch(value: string): void {
+    this.draftRepoSearch.set(value);
+  }
+
+  addRepoToDraft(repo: string): void {
+    const d = this.draft();
+    if (!d || d.repos.includes(repo)) return;
+    this.draft.set({ ...d, repos: [...d.repos, repo] });
+    this.draftRepoSearch.set('');
+    this.validateDraft();
+  }
+
+  removeRepoFromDraft(repo: string): void {
+    const d = this.draft();
+    if (!d) return;
+    this.draft.set({ ...d, repos: d.repos.filter((r) => r !== repo) });
+    this.validateDraft();
+  }
+
+  private duplicateName(name: string, ownId: string | null): boolean {
+    const needle = name.trim().toLowerCase();
+    return this.flows().some((f) => f.id !== ownId && f.name.trim().toLowerCase() === needle);
+  }
+
+  validateDraft(): void {
+    const d = this.draft();
+    if (!d) return;
+    const name = this.draftName().trim();
+    if (!name) this.nameError.set('El nombre es obligatorio.');
+    else if (this.duplicateName(name, d.id)) this.nameError.set('Ya existe un flujo con ese nombre.');
+    else this.nameError.set('');
+    this.reposErrorField.set(d.repos.length < 2 ? 'Mínimo 2 repositorios para guardar el flujo.' : '');
+  }
+
+  async saveFlow(): Promise<void> {
+    const d = this.draft();
+    if (!d) return;
+    this.validateDraft();
+    if (!this.canSaveFlow()) return;
+    const payload: DeploymentFlowUpsert = { name: this.draftName().trim(), repos: [...d.repos] };
+    this.savingFlow.set(true);
+    try {
+      const saved = d.id
+        ? await this.api.updateFlow(d.id, payload)
+        : await this.api.createFlow(payload);
+      await this.reloadFlows(saved.id);
+      this.closeModal();
+    } catch (err) {
+      const msg = toApiError(err).message;
+      if (msg.toLowerCase().includes('ya existe')) this.nameError.set(msg);
+      else this.flowError.set(msg);
+    } finally {
+      this.savingFlow.set(false);
+    }
+  }
+
+  async deleteFlow(): Promise<void> {
+    const d = this.draft();
+    if (!d?.id) return;
+    this.savingFlow.set(true);
+    try {
+      await this.api.deleteFlow(d.id);
+      await this.reloadFlows(null);
+      this.closeModal();
+    } catch (err) {
+      this.flowError.set(toApiError(err).message);
+      this.savingFlow.set(false);
+    }
+  }
+
+  private async reloadFlows(selectId: string | null): Promise<void> {
+    const res = await this.api.listFlows();
+    this.flows.set(res.flows);
+    if (selectId && res.flows.some((f) => f.id === selectId)) this.selectedFlowId.set(selectId);
+    else this.selectedFlowId.set(res.flows[0]?.id ?? '');
+  }
+
+  async searchFlow(): Promise<void> {
+    const flow = this.selectedFlow();
+    if (!flow) return;
+    const known = new Set(this.availableEnvs().map((e) => e.env));
+    const selected = this.envs().filter((e) => known.has(e));
+    if (!selected.length) {
+      this.flowError.set('Seleccioná al menos un ambiente.');
       return;
     }
-    this.busy.set(true);
-    this.failure.set(null);
-    const run = this.op.begin();
-    this.deployments.branches(repo, this.envsToQuery(), run).then(
-      (data) => {
-        if (!this.op.finish(run)) return;
-        this.busy.set(false);
-        this.result.set(data);
-      },
-      (err) => {
-        if (!this.op.finish(run)) return;
-        this.busy.set(false);
-        // Cortar la espera no es un fallo: el usuario lo pidió. Ver `core/cancel`.
-        if (isCancellation(err)) return;
-        // El status importa para elegir el arreglo: 405 es "reiniciá el
-        // backend", un 502 con el nombre de una variable es "cargá la variable".
-        // `toApiError` saca el texto; el status decide qué significa.
-        this.failure.set(
-          explainDeploymentFailure(
-            err instanceof HttpErrorResponse ? err.status : undefined,
-            toApiError(err).message,
-          ),
-        );
-        // La tabla vieja es de otro repo: dejarla abajo del aviso de este sería
-        // mostrar una respuesta que ya no corresponde a lo que se consultó.
-        this.result.set(null);
-      },
-    );
-  }
 
-  /** Cortar la consulta en vuelo y quedarse con lo que ya estaba en pantalla. */
-  cancelBusy(): void {
-    if (!this.op.cancel()) return;
-    this.busy.set(false);
+    this.flowBusy.set(true);
+    this.flowError.set('');
+    this.flowGroups.set([]);
+    this.flowQueriedName.set(flow.name);
+    const signal = this.slot.begin();
+
+    try {
+      const results = await Promise.allSettled(
+        flow.repos.map((repo) => this.api.branches(repo, selected, signal)),
+      );
+      if (!this.slot.finish(signal)) return;
+      this.flowBusy.set(false);
+      if (signal.aborted) return;
+
+      const byEnv = new Map<string, FlowEnvGroup>();
+      selected.forEach((env) => byEnv.set(env, { env, region: null, rows: [] }));
+
+      results.forEach((result, idx) => {
+        const repo = flow.repos[idx];
+        if (result.status === 'rejected') {
+          if (isCancellation(result.reason)) return;
+          const msg = toApiError(result.reason).message;
+          selected.forEach((env) => {
+            const g = byEnv.get(env);
+            if (g) g.rows.push({ repo, row: null, error: msg });
+          });
+          return;
+        }
+
+        const res = result.value;
+        selected.forEach((env) => {
+          const g = byEnv.get(env);
+          if (!g) return;
+          const row = res.environments.find((e) => e.env === env) ?? null;
+          if (row?.region && !g.region) g.region = row.region;
+          g.rows.push({ repo, row, error: row ? null : 'Sin datos para este ambiente.' });
+        });
+      });
+
+      this.flowGroups.set(selected.map((env) => byEnv.get(env)!));
+    } catch {
+      if (!this.slot.finish(signal)) return;
+      this.flowBusy.set(false);
+    }
   }
 }

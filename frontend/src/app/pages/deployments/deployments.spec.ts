@@ -115,6 +115,10 @@ describe('DeploymentsPage', () => {
               return reposAnswer();
             },
             cachedRepos: () => cachedCatalog,
+            listFlows: () => Promise.resolve({ flows: [] }),
+            createFlow: () => Promise.resolve({ id: 'f1', name: 'x', repos: ['a', 'b'], created_at: '', updated_at: '' }),
+            updateFlow: () => Promise.resolve({ id: 'f1', name: 'x', repos: ['a', 'b'], created_at: '', updated_at: '' }),
+            deleteFlow: () => Promise.resolve(undefined),
           },
         },
         {

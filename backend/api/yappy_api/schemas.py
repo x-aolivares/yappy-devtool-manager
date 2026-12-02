@@ -602,6 +602,23 @@ class DeploymentReposResponse(BaseModel):
     )
 
 
+class DeploymentFlow(BaseModel):
+    id: str
+    name: str
+    repos: list[str]
+    created_at: str
+    updated_at: str
+
+
+class DeploymentFlowUpsert(BaseModel):
+    name: str = Field(..., min_length=1)
+    repos: list[str] = Field(..., min_length=2)
+
+
+class DeploymentFlowsResponse(BaseModel):
+    flows: list[DeploymentFlow]
+
+
 # --- Workflow ----------------------------------------------------------------
 # These mirror `application/workflow/models.py` one for one. The API layer holds
 # no rules of its own here: if a field is in both, the library decides what it

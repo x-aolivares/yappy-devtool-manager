@@ -7,44 +7,6 @@
 
 <div class="panel">
   <div class="field">
-    <label class="field-label" for="repo">Repositorio</label>
-    <div class="field-row">
-      <app-repo-picker
-        [value]="repo()"
-        (valueChange)="repo.set($event)"
-        [options]="repos() ?? []"
-        (submit)="search()"
-        placeholder="yappy-trnxd-backend-payment-aggregator"
-      />
-      <button type="button" [disabled]="busy() || !repo().trim()" (click)="search()">
-        Consultar
-      </button>
-    </div>
-    <p class="muted hint repos-hint">
-      @if (repos(); as names) {
-        {{ names.length }} repositorios de Bitbucket · actualizado {{ reposAge() }}
-        @if (reposError()) {
-          · no se pudo actualizar ({{ reposError() }}), se muestra la última lista
-        } @else if (reposStale()) {
-          · no se pudo actualizar, se muestra la última lista
-        }
-        <button
-          type="button"
-          class="linkish"
-          (click)="refreshRepos()"
-          [disabled]="reposLoading()"
-        >
-          {{ reposLoading() ? 'Actualizando…' : 'Actualizar' }}
-        </button>
-      } @else if (reposLoading()) {
-        Cargando repositorios de Bitbucket…
-      } @else if (reposError()) {
-        No se pudieron listar los repositorios ({{ reposError() }}): el nombre se escribe a mano.
-      }
-    </p>
-  </div>
-
-  <div class="field">
     <div class="field-label-row">
       <span class="field-label">Ambientes</span>
       <button type="button" class="linkish" (click)="toggleAll()">
@@ -52,23 +14,115 @@
       </button>
     </div>
     <app-env-picker
-      [environments]="environments()"
+      [environments]="availableEnvs()"
       [(selected)]="envs"
       label="Ambientes a consultar"
     />
     <p class="muted hint">
       @if (allSelected()) {
-        Se consultan los {{ environments()?.length ?? 0 }} ambientes de la configuración.
+        Se consultan los {{ availableEnvs().length }} ambientes de la configuración.
       } @else if (envs().length) {
-        Se consultan {{ envs().length }} de {{ environments()?.length ?? 0 }} ambientes.
+        Se consultan {{ envs().length }} de {{ availableEnvs().length }} ambientes.
       } @else {
         Sin marcar: se consultan todos los que estén en la configuración.
       }
     </p>
   </div>
+
+  <div class="field section-divider">
+    <div class="pill-group">
+      <span class="pill-label">Modo</span>
+      <div class="radio-row" role="radiogroup" aria-label="Modo de consulta">
+        <label>
+          <input type="radio" name="mode" value="repo" [checked]="mode() === 'repo'" (change)="setMode('repo')" />
+          Repositorio
+        </label>
+        <label>
+          <input type="radio" name="mode" value="flow" [checked]="mode() === 'flow'" (change)="setMode('flow')" />
+          Flujo
+        </label>
+      </div>
+    </div>
+  </div>
+
+  @if (mode() === 'repo') {
+    <div class="field" style="margin-bottom:0">
+      <label class="field-label" for="repo">Repositorio</label>
+      <div class="field-row">
+        <app-repo-picker
+          [value]="repo()"
+          (valueChange)="repo.set($event)"
+          [options]="repos() ?? []"
+          (submit)="search()"
+          placeholder="yappy-trnxd-backend-payment-aggregator"
+        />
+        <button type="button" [disabled]="busy() || !repo().trim()" (click)="search()">
+          Consultar
+        </button>
+      </div>
+      <p class="muted hint repos-hint">
+        @if (repos(); as names) {
+          {{ names.length }} repositorios de Bitbucket · actualizado {{ reposAge() }}
+          @if (reposError()) {
+            · no se pudo actualizar ({{ reposError() }}), se muestra la última lista
+          } @else if (reposStale()) {
+            · no se pudo actualizar, se muestra la última lista
+          }
+          <button
+            type="button"
+            class="linkish"
+            (click)="refreshRepos()"
+          >
+            Actualizar
+          </button>
+        } @else if (reposLoading()) {
+          Cargando repositorios de Bitbucket…
+        } @else if (reposError()) {
+          No se pudieron listar los repositorios ({{ reposError() }}): el nombre se escribe a mano.
+        }
+      </p>
+    </div>
+  } @else {
+    <div class="field" style="margin-bottom:0">
+      <div class="field-label-row">
+        <label class="field-label" for="flow-select">Flujo</label>
+        <span class="pill-actions">
+          <button type="button" class="linkish" (click)="openCreateFlow()">Nuevo</button>
+        </span>
+      </div>
+      <div class="field-row">
+        <select
+          id="flow-select"
+          [value]="selectedFlowId()"
+          (change)="onFlowChange($any($event.target).value)"
+          [disabled]="flows().length === 0"
+        >
+          @if (flows().length === 0) {
+            <option value="">No hay flujos creados</option>
+          }
+          @for (f of flows(); track f.id) {
+            <option [value]="f.id">{{ f.name }}</option>
+          }
+        </select>
+        <button type="button" class="secondary" [disabled]="!selectedFlow()" (click)="openEditFlow()">Editar</button>
+        <button type="button" [disabled]="flowBusy() || !selectedFlow()" (click)="searchFlow()">Consultar flujo</button>
+      </div>
+      @if (flows().length === 0) {
+        <p class="muted hint-error">
+          No existe ningún flujo. Creá el primero para consultar varios repositorios a la vez.
+        </p>
+      }
+      @if (flowsError()) {
+        <p class="muted hint-error">{{ flowsError() }}</p>
+      }
+      @if (flowError()) {
+        <p class="muted hint-error">{{ flowError() }}</p>
+      }
+    </div>
+  }
 </div>
 
-<app-busy-modal [open]="busy()" message="Consultando…" (cancelled)="cancelBusy()" />
+<app-busy-modal [open]="busy() || flowBusy()" [message]="busy() ? 'Consultando…' : 'Consultando flujo…'" (cancelled)="cancelBusy()" />
 
 @if (failure(); as fail) {
   <app-notice-modal [open]="true" [title]="fail.title" (closed)="failure.set(null)">
@@ -99,18 +153,14 @@
   </app-notice-modal>
 }
 
-@if (result(); as data) {
+@if (mode() === 'repo' && result(); as data) {
   <div class="panel">
     <div class="section-title">
       <strong>{{ data.service_name }}</strong>
       <span class="muted">
         grupo {{ data.group_name }}
-        @if (data.task_definition_type) {
-          · {{ data.task_definition_type }}
-        }
-        @if (data.cluster) {
-          · cluster {{ data.cluster }}
-        }
+        @if (data.task_definition_type) { · {{ data.task_definition_type }} }
+        @if (data.cluster) { · cluster {{ data.cluster }} }
       </span>
     </div>
 
@@ -131,9 +181,7 @@
         <tbody>
           @for (row of data.environments; track row.env) {
             <tr>
-              <td>
-                <strong>{{ row.env.toUpperCase() }}</strong>
-              </td>
+              <td><strong>{{ row.env.toUpperCase() }}</strong></td>
               <td class="muted">{{ row.region ?? '—' }}</td>
               <td>
                 @if (row.branch) {
@@ -145,21 +193,14 @@
                   <div class="muted note">
                     {{ row.message }}
                     @if (row.status === 'circleci_unavailable') {
-                      <button type="button" class="linkish" (click)="explainRow(row)">
-                        Cómo arreglarlo
-                      </button>
+                      <button type="button" class="linkish" (click)="explainRow(row)">Cómo arreglarlo</button>
                     }
                   </div>
                 }
               </td>
               <td>
                 @if (row.bitbucket_branch_url) {
-                  <a
-                    class="external-link"
-                    [href]="row.bitbucket_branch_url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <a class="external-link" [href]="row.bitbucket_branch_url" target="_blank" rel="noopener noreferrer">
                     Abrir rama
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                       <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
@@ -172,12 +213,7 @@
               <td>
                 @if (row.task_definition_revision != null) {
                   @if (row.task_definition_url) {
-                    <a
-                      class="external-link"
-                      [href]="row.task_definition_url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                    <a class="external-link" [href]="row.task_definition_url" target="_blank" rel="noopener noreferrer">
                       rev {{ row.task_definition_revision }}
                       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                         <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
@@ -193,12 +229,7 @@
               <td>
                 @if (row.pipeline_id != null) {
                   @if (row.pipeline_url) {
-                    <a
-                      class="external-link mono"
-                      [href]="row.pipeline_url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                    <a class="external-link mono" [href]="row.pipeline_url" target="_blank" rel="noopener noreferrer">
                       {{ row.pipeline_id }}
                       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                         <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
@@ -208,9 +239,7 @@
                     <span class="mono">{{ row.pipeline_id }}</span>
                   }
                   @if (row.branch_from_pipeline != null) {
-                    <div class="muted note">
-                      desde <span class="mono">{{ row.branch_from_pipeline }}</span>
-                    </div>
+                    <div class="muted note">desde <span class="mono">{{ row.branch_from_pipeline }}</span></div>
                   }
                 } @else {
                   <span class="muted">—</span>
@@ -225,5 +254,193 @@
         el task definition y su imagen en ECR.
       </p>
     }
+  </div>
+}
+
+@if (mode() === 'flow' && flowGroups().length) {
+  <div class="panel">
+    <div class="section-title">
+      <strong>{{ flowQueriedName() }}</strong>
+      <span class="muted">{{ selectedFlow()?.repos.length ?? 0 }} repositorios</span>
+    </div>
+
+    @for (group of flowGroups(); track group.env) {
+      <div class="env-table-title">
+        <span class="env-pill">{{ group.env.toUpperCase() }}</span>
+        @if (group.region) {
+          <span class="muted">{{ group.region }}</span>
+        }
+      </div>
+      <table class="table table--deploy">
+        <colgroup>
+          <col class="col-repo" />
+          <col class="col-branch" />
+          <col class="col-link" />
+          <col class="col-task" />
+          <col class="col-pipe" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama</th>
+            <th>Bitbucket</th>
+            <th>Task def</th>
+            <th>Pipeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of group.rows; track item.repo) {
+            <tr>
+              <td class="repo-name" [title]="item.repo">{{ item.repo }}</td>
+              <td>
+                @if (item.row?.branch) {
+                  <code class="branch">{{ item.row!.branch }}</code>
+                } @else {
+                  <span class="muted">—</span>
+                }
+                @if (item.row?.message) {
+                  <div class="muted note">{{ item.row!.message }}</div>
+                } @else if (item.error) {
+                  <div class="muted note">{{ item.error }}</div>
+                }
+              </td>
+              <td>
+                @if (item.row?.bitbucket_branch_url) {
+                  <a class="external-link" [href]="item.row!.bitbucket_branch_url" target="_blank" rel="noopener noreferrer">
+                    Abrir rama
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                    </svg>
+                  </a>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>
+                @if (item.row?.task_definition_revision != null) {
+                  @if (item.row?.task_definition_url) {
+                    <a class="external-link" [href]="item.row!.task_definition_url" target="_blank" rel="noopener noreferrer">
+                      rev {{ item.row!.task_definition_revision }}
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                      </svg>
+                    </a>
+                  } @else {
+                    <span class="muted">rev {{ item.row!.task_definition_revision }}</span>
+                  }
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>
+                @if (item.row?.pipeline_id != null) {
+                  @if (item.row?.pipeline_url) {
+                    <a class="external-link mono" [href]="item.row!.pipeline_url" target="_blank" rel="noopener noreferrer">
+                      {{ item.row!.pipeline_id }}
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                      </svg>
+                    </a>
+                  } @else {
+                    <span class="mono">{{ item.row!.pipeline_id }}</span>
+                  }
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+}
+
+@if (modalOpen(); as _open) {
+  <div class="modal-backdrop" (click)="closeModal()"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="flow-modal-title" tabindex="-1">
+    <div class="modal__head">
+      <h2 id="flow-modal-title">{{ draft()?.id ? 'Editar flujo' : 'Nuevo flujo' }}</h2>
+      <button type="button" class="modal__x" aria-label="Cerrar" (click)="closeModal()">✕</button>
+    </div>
+
+    <div class="modal__body">
+      @if (modalNotice()) {
+        <p class="inline-notice">
+          <strong>No hay ningún flujo guardado.</strong> Este va a ser el primero.
+        </p>
+      }
+
+      <div class="field">
+        <label class="field-label" for="flow-name">Nombre</label>
+        <input
+          id="flow-name"
+          type="text"
+          placeholder="Ej. Flujo de reversas"
+          autocomplete="off"
+          [value]="draftName()"
+          (input)="onDraftNameChange($any($event.target).value)"
+        />
+        @if (nameError()) {
+          <p class="muted hint-error">{{ nameError() }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <div class="field-label-row">
+          <label class="field-label" for="repo-search">Repositorios</label>
+          <span class="muted hint">{{ draft()?.repos.length ?? 0 }} repositorios</span>
+        </div>
+
+        <div class="flow-repo-search">
+          <input
+            id="repo-search"
+            type="text"
+            placeholder="Buscar repositorio…"
+            autocomplete="off"
+            [value]="draftRepoSearch()"
+            (input)="onDraftRepoSearch($any($event.target).value)"
+          />
+          @if (draftRepoSearch().trim().length > 0 || (repos()?.length ?? 0) > 0) {
+            <ul class="flow-repo-results">
+              @for (repo of filteredRepoResults(); track repo) {
+                <li>
+                  <button
+                    type="button"
+                    [attr.data-added]="draft()?.repos.includes(repo) ? 'true' : null"
+                    [disabled]="draft()?.repos.includes(repo)"
+                    (click)="addRepoToDraft(repo)"
+                  >{{ repo }}</button>
+                </li>
+              } @empty {
+                <li class="muted hint" style="padding:0.375rem 0.5rem">
+                  Sin coincidencias: el repo se escribe igual al de Bitbucket.
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <div class="flow-repos" aria-label="Repositorios del flujo">
+          @for (repo of draft()?.repos ?? []; track repo) {
+            <span class="repo-chip">
+              <span>{{ repo }}</span>
+              <button type="button" [attr.aria-label]="'Quitar ' + repo" (click)="removeRepoFromDraft(repo)">×</button>
+            </span>
+          }
+        </div>
+        @if (reposErrorField()) {
+          <p class="muted hint-error">{{ reposErrorField() }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="modal__actions">
+      @if (draft()?.id) {
+        <button type="button" class="linkish danger-link" (click)="deleteFlow()" [disabled]="savingFlow()">Eliminar flujo</button>
+      }
+      <button type="button" class="secondary" (click)="closeModal()" [disabled]="savingFlow()">Cancelar</button>
+      <button type="button" (click)="saveFlow()" [disabled]="!canSaveFlow() || savingFlow()">Guardar</button>
+    </div>
   </div>
 }

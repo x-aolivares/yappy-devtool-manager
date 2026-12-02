@@ -53,6 +53,14 @@ export type { ListDeploymentBranches$Params as ListDeploymentBranches$Params } f
 export { listDeploymentBranches as listDeploymentBranches } from './fn/deployments/list-deployment-branches';
 export type { ListDeploymentRepos$Params as ListDeploymentRepos$Params } from './fn/deployments/list-deployment-repos';
 export { listDeploymentRepos as listDeploymentRepos } from './fn/deployments/list-deployment-repos';
+export type { ListDeploymentFlowsApiDeploymentsFlowsGet$Params as ListDeploymentFlowsApiDeploymentsFlowsGet$Params } from './fn/deployments/list-deployment-flows-api-deployments-flows-get';
+export { listDeploymentFlowsApiDeploymentsFlowsGet as listDeploymentFlowsApiDeploymentsFlowsGet } from './fn/deployments/list-deployment-flows-api-deployments-flows-get';
+export type { CreateDeploymentFlowApiDeploymentsFlowsPost$Params as CreateDeploymentFlowApiDeploymentsFlowsPost$Params } from './fn/deployments/create-deployment-flow-api-deployments-flows-post';
+export { createDeploymentFlowApiDeploymentsFlowsPost as createDeploymentFlowApiDeploymentsFlowsPost } from './fn/deployments/create-deployment-flow-api-deployments-flows-post';
+export type { UpdateDeploymentFlowApiDeploymentsFlowsFlowIdPut$Params as UpdateDeploymentFlowApiDeploymentsFlowsFlowIdPut$Params } from './fn/deployments/update-deployment-flow-api-deployments-flows-flow-id-put';
+export { updateDeploymentFlowApiDeploymentsFlowsFlowIdPut as updateDeploymentFlowApiDeploymentsFlowsFlowIdPut } from './fn/deployments/update-deployment-flow-api-deployments-flows-flow-id-put';
+export type { DeleteDeploymentFlowApiDeploymentsFlowsFlowIdDelete$Params as DeleteDeploymentFlowApiDeploymentsFlowsFlowIdDelete$Params } from './fn/deployments/delete-deployment-flow-api-deployments-flows-flow-id-delete';
+export { deleteDeploymentFlowApiDeploymentsFlowsFlowIdDelete as deleteDeploymentFlowApiDeploymentsFlowsFlowIdDelete } from './fn/deployments/delete-deployment-flow-api-deployments-flows-flow-id-delete';
 export type { ListWorkflowClusters$Params as ListWorkflowClusters$Params } from './fn/workflow/list-workflow-clusters';
 export { listWorkflowClusters as listWorkflowClusters } from './fn/workflow/list-workflow-clusters';
 export type { GetWorkflowState$Params as GetWorkflowState$Params } from './fn/workflow/get-workflow-state';
