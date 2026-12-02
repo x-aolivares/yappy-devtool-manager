@@ -14,7 +14,6 @@ import { explainDeploymentFailure, FailureExplained } from '../../core/deploymen
 import { awsEnvironments } from '../../core/format';
 import { CancelSlot, isCancellation } from '../../core/cancel';
 import { BusyModal } from '../../components/busy-modal/busy-modal';
-import { EnvPicker } from '../../components/env-picker/env-picker';
 import { NoticeModal } from '../../components/notice-modal/notice-modal';
 import { RepoPicker } from '../../components/repo-picker/repo-picker';
 import { copyText } from '../../core/copy';
@@ -42,7 +41,7 @@ interface FlowEnvGroup {
 @Component({
   selector: 'app-deployments-page',
   standalone: true,
-  imports: [BusyModal, NoticeModal, EnvPicker, RepoPicker],
+  imports: [BusyModal, NoticeModal, RepoPicker],
   templateUrl: './deployments.html',
   host: {
     '(document:keydown.escape)': 'onEscape()',
@@ -53,7 +52,7 @@ export class DeploymentsPage {
   private readonly envApi = inject(EnvironmentService);
   private readonly slot = new CancelSlot();
 
-  mode = signal<DeploymentMode>('repo');
+  mode = signal<DeploymentMode>('flow');
 
   repo = signal('');
   busy = signal(false);
@@ -133,6 +132,16 @@ export class DeploymentsPage {
   toggleAll(): void {
     const all = this.availableEnvs().map((e) => e.env);
     this.envs.set(this.envs().length > 0 ? [] : all);
+  }
+
+  setAllEnvs(all: boolean): void {
+    const names = this.availableEnvs().map((e) => e.env);
+    this.envs.set(all ? names : []);
+  }
+
+  toggleEnv(name: string): void {
+    const cur = this.envs();
+    this.envs.set(cur.includes(name) ? cur.filter((e) => e !== name) : [...cur, name]);
   }
 
   loadEnvironments(): void {
@@ -271,6 +280,9 @@ export class DeploymentsPage {
           this.selectedFlowId.set(res.flows[0]?.id ?? '');
         } else if (this.selectedFlowId() && !res.flows.some((f) => f.id === this.selectedFlowId())) {
           this.selectedFlowId.set(res.flows[0]?.id ?? '');
+        }
+        if (this.mode() === 'flow' && res.flows.length === 0 && !this.modalOpen()) {
+          this.openCreateFlow(true);
         }
       })
       .catch((err) => {

@@ -2715,3 +2715,63 @@ button.danger-tinted {
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop, .modal { animation: none; }
 }
+
+/* Deployments filter layout (mock-aligned) */
+.filter-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.filter-col--divider {
+  border-left: 0.0625rem solid var(--border);
+  padding-left: 1.5rem;
+}
+
+@media (max-width: 720px) {
+  .filter-cols { grid-template-columns: 1fr; }
+  .filter-col--divider {
+    border-left: none;
+    padding-left: 0;
+    border-top: 0.0625rem solid var(--border);
+    padding-top: 1.25rem;
+  }
+}
+
+.pill-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.env-toggle-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.env-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--sys-control-h);
+  padding: 0.375rem 1rem;
+  border: 0.0625rem solid var(--border);
+  border-radius: var(--sys-radius-pill);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--sys-dur-fast) var(--sys-ease), border-color var(--sys-dur-fast) var(--sys-ease);
+}
+
+.env-toggle:hover:not(:disabled) { background: var(--sys-hover-bg); }
+
+.env-toggle.selected {
+  background: var(--sys-selected-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}

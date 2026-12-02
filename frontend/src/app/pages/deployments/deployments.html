@@ -1,125 +1,118 @@
-<h1>Rama desplegada por ambiente</h1>
-<p class="muted">
-  Para un repositorio de ECS/Fargate: qué rama está desplegada en cada ambiente. La cadena va
-  del <code>parameters.json</code> del repo al task definition de ECS, y de ahí al pipeline de
-  CircleCI que compiló la imagen.
-</p>
+<div class="page-head">
+  <h1>Rama desplegada por ambiente</h1>
+</div>
 
 <div class="panel">
-  <div class="field">
-    <div class="field-label-row">
-      <span class="field-label">Ambientes</span>
-      <button type="button" class="linkish" (click)="toggleAll()">
-        {{ allSelected() ? 'Ninguno' : 'Todos' }}
-      </button>
+  <div class="filter-cols">
+    <div class="filter-col">
+      <div class="pill-group">
+        <div class="pill-label-row">
+          <span class="pill-label">Ambientes</span>
+          <span class="pill-actions">
+            <button type="button" class="linkish" (click)="setAllEnvs(true)">Todos</button>
+            <button type="button" class="linkish" (click)="setAllEnvs(false)">Ninguno</button>
+          </span>
+        </div>
+        <div class="env-toggle-list" role="group" aria-label="Ambientes a consultar">
+          @for (e of availableEnvs(); track e.env) {
+            <button
+              type="button"
+              class="env-toggle"
+              [class.selected]="envs().includes(e.env)"
+              [attr.aria-pressed]="envs().includes(e.env)"
+              (click)="toggleEnv(e.env)"
+            >{{ e.env }}</button>
+          }
+        </div>
+      </div>
     </div>
-    <app-env-picker
-      [environments]="availableEnvs()"
-      [(selected)]="envs"
-      label="Ambientes a consultar"
-    />
-    <p class="muted hint">
-      @if (allSelected()) {
-        Se consultan los {{ availableEnvs().length }} ambientes de la configuración.
-      } @else if (envs().length) {
-        Se consultan {{ envs().length }} de {{ availableEnvs().length }} ambientes.
-      } @else {
-        Sin marcar: se consultan todos los que estén en la configuración.
-      }
-    </p>
+
+    <div class="filter-col filter-col--divider">
+      <div class="pill-group">
+        <span class="pill-label">Modo</span>
+        <div class="radio-row" role="radiogroup" aria-label="Modo de consulta">
+          <label>
+            <input type="radio" name="mode" value="repo" [checked]="mode() === 'repo'" (change)="setMode('repo')" />
+            Repositorio
+          </label>
+          <label>
+            <input type="radio" name="mode" value="flow" [checked]="mode() === 'flow'" (change)="setMode('flow')" />
+            Flujo
+          </label>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div class="field section-divider">
-    <div class="pill-group">
-      <span class="pill-label">Modo</span>
-      <div class="radio-row" role="radiogroup" aria-label="Modo de consulta">
-        <label>
-          <input type="radio" name="mode" value="repo" [checked]="mode() === 'repo'" (change)="setMode('repo')" />
-          Repositorio
-        </label>
-        <label>
-          <input type="radio" name="mode" value="flow" [checked]="mode() === 'flow'" (change)="setMode('flow')" />
-          Flujo
-        </label>
-      </div>
-    </div>
-  </div>
-
-  @if (mode() === 'repo') {
-    <div class="field" style="margin-bottom:0">
-      <label class="field-label" for="repo">Repositorio</label>
-      <div class="field-row">
-        <app-repo-picker
-          [value]="repo()"
-          (valueChange)="repo.set($event)"
-          [options]="repos() ?? []"
-          (submit)="search()"
-          placeholder="yappy-trnxd-backend-payment-aggregator"
-        />
-        <button type="button" [disabled]="busy() || !repo().trim()" (click)="search()">
-          Consultar
-        </button>
-      </div>
-      <p class="muted hint repos-hint">
-        @if (repos(); as names) {
-          {{ names.length }} repositorios de Bitbucket · actualizado {{ reposAge() }}
-          @if (reposError()) {
-            · no se pudo actualizar ({{ reposError() }}), se muestra la última lista
-          } @else if (reposStale()) {
-            · no se pudo actualizar, se muestra la última lista
+  <div class="section-divider">
+    @if (mode() === 'repo') {
+      <div class="field" style="margin-bottom:0">
+        <label class="field-label" for="repo">Repositorio</label>
+        <div class="field-row">
+          <app-repo-picker
+            [value]="repo()"
+            (valueChange)="repo.set($event)"
+            [options]="repos() ?? []"
+            (submit)="search()"
+            placeholder="yappy-trnxd-backend-payment-aggregator"
+          />
+          <button type="button" [disabled]="busy() || !repo().trim()" (click)="search()">Consultar</button>
+        </div>
+        <p class="muted hint repos-hint">
+          @if (repos(); as names) {
+            {{ names.length }} repositorios de Bitbucket · actualizado {{ reposAge() }}
+            @if (reposError()) {
+              · no se pudo actualizar ({{ reposError() }}), se muestra la última lista
+            } @else if (reposStale()) {
+              · no se pudo actualizar, se muestra la última lista
+            }
+            <button type="button" class="linkish" (click)="refreshRepos()">Actualizar</button>
+          } @else if (reposLoading()) {
+            Cargando repositorios de Bitbucket…
+          } @else if (reposError()) {
+            No se pudieron listar los repositorios ({{ reposError() }}): el nombre se escribe a mano.
           }
-          <button
-            type="button"
-            class="linkish"
-            (click)="refreshRepos()"
-          >
-            Actualizar
-          </button>
-        } @else if (reposLoading()) {
-          Cargando repositorios de Bitbucket…
-        } @else if (reposError()) {
-          No se pudieron listar los repositorios ({{ reposError() }}): el nombre se escribe a mano.
-        }
-      </p>
-    </div>
-  } @else {
-    <div class="field" style="margin-bottom:0">
-      <div class="field-label-row">
-        <label class="field-label" for="flow-select">Flujo</label>
-        <span class="pill-actions">
-          <button type="button" class="linkish" (click)="openCreateFlow()">Nuevo</button>
-        </span>
-      </div>
-      <div class="field-row">
-        <select
-          id="flow-select"
-          [value]="selectedFlowId()"
-          (change)="onFlowChange($any($event.target).value)"
-          [disabled]="flows().length === 0"
-        >
-          @if (flows().length === 0) {
-            <option value="">No hay flujos creados</option>
-          }
-          @for (f of flows(); track f.id) {
-            <option [value]="f.id">{{ f.name }}</option>
-          }
-        </select>
-        <button type="button" class="secondary" [disabled]="!selectedFlow()" (click)="openEditFlow()">Editar</button>
-        <button type="button" [disabled]="flowBusy() || !selectedFlow()" (click)="searchFlow()">Consultar flujo</button>
-      </div>
-      @if (flows().length === 0) {
-        <p class="muted hint-error">
-          No existe ningún flujo. Creá el primero para consultar varios repositorios a la vez.
         </p>
-      }
-      @if (flowsError()) {
-        <p class="muted hint-error">{{ flowsError() }}</p>
-      }
-      @if (flowError()) {
-        <p class="muted hint-error">{{ flowError() }}</p>
-      }
-    </div>
-  }
+      </div>
+    } @else {
+      <div class="field" style="margin-bottom:0">
+        <div class="field-label-row">
+          <label class="field-label" for="flow-select">Flujo</label>
+          <span class="pill-actions">
+            <button type="button" class="linkish" (click)="openCreateFlow()">Nuevo</button>
+          </span>
+        </div>
+        <div class="field-row">
+          <select
+            id="flow-select"
+            [value]="selectedFlowId()"
+            (change)="onFlowChange($any($event.target).value)"
+            [disabled]="flows().length === 0"
+          >
+            @if (flows().length === 0) {
+              <option value="">No hay flujos creados</option>
+            }
+            @for (f of flows(); track f.id) {
+              <option [value]="f.id">{{ f.name }}</option>
+            }
+          </select>
+          <button type="button" class="secondary" [disabled]="!selectedFlow()" (click)="openEditFlow()">Editar</button>
+          <button type="button" [disabled]="flowBusy() || !selectedFlow()" (click)="searchFlow()">Consultar flujo</button>
+        </div>
+        @if (flows().length === 0) {
+          <p class="muted hint-error" id="flow-empty-note">
+            No existe ningún flujo. Creá el primero para consultar varios repositorios a la vez.
+          </p>
+        }
+        @if (flowsError()) {
+          <p class="muted hint-error">{{ flowsError() }}</p>
+        }
+        @if (flowError()) {
+          <p class="muted hint-error">{{ flowError() }}</p>
+        }
+      </div>
+    }
+  </div>
 </div>
 
 <app-busy-modal [open]="busy() || flowBusy()" [message]="busy() ? 'Consultando…' : 'Consultando flujo…'" (cancelled)="cancelBusy()" />
@@ -249,10 +242,6 @@
           }
         </tbody>
       </table>
-      <p class="muted note">
-        Para un ambiente que no aparece desplegado, o para el detalle completo de una fila, mira
-        el task definition y su imagen en ECR.
-      </p>
     }
   </div>
 }

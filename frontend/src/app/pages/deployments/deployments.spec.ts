@@ -140,6 +140,7 @@ describe('DeploymentsPage', () => {
   ): Promise<{ comp: any; el: HTMLElement; fixture: ComponentFixture<DeploymentsPage> }> {
     const fixture = TestBed.createComponent(DeploymentsPage);
     const comp = fixture.componentInstance as any;
+    comp.mode.set('repo');
     comp.repo.set(repo);
     comp.search();
     await settle(fixture);
@@ -157,9 +158,9 @@ describe('DeploymentsPage', () => {
   it('la lista de ambientes sale de la config, sin nada hardcodeado', async () => {
     const { el } = await consultar('repo');
 
-    const botones = el.querySelectorAll('app-env-picker .env-item');
+    const botones = el.querySelectorAll('.env-toggle');
     expect(botones.length).toBe(3);
-    expect(el.querySelector('app-env-picker')!.textContent).toContain('uat');
+    expect(el.querySelector('.env-toggle-list')!.textContent).toContain('uat');
   });
 
   it('con un ambiente marcado consulta sólo ese', async () => {
@@ -193,18 +194,21 @@ describe('DeploymentsPage', () => {
     expect(askedEnvs[askedEnvs.length - 1]).toBeUndefined();
   });
 
-  it('el botón de todos marca todo y después lo desmarca', async () => {
+  it('los botones Todos y Ninguno marcan y desmarcan', async () => {
     const { comp, el, fixture } = await consultar('repo');
 
-    comp.toggleAll();
+    const todos = [...el.querySelectorAll<HTMLButtonElement>('.pill-actions button')].find((b) =>
+      b.textContent?.includes('Todos'),
+    )!;
+    todos.click();
     await settle(fixture);
     expect(comp.envs()).toEqual(['dev', 'qa', 'uat']);
 
-    const boton = el.querySelector<HTMLButtonElement>('.field-label-row button')!;
-    expect(boton.textContent).toContain('Ninguno');
-    boton.click();
+    const ninguno = [...el.querySelectorAll<HTMLButtonElement>('.pill-actions button')].find((b) =>
+      b.textContent?.includes('Ninguno'),
+    )!;
+    ninguno.click();
     await settle(fixture);
-
     expect(comp.envs()).toEqual([]);
   });
 
@@ -232,20 +236,6 @@ describe('DeploymentsPage', () => {
     expect(askedEnvs[askedEnvs.length - 1]).toBeUndefined();
   });
 
-  it('el texto de ayuda cuenta cuántos se van a consultar', async () => {
-    const { comp, el, fixture } = await consultar('repo');
-
-    // Sin marcar no es "0 de 3": es todos, y el texto tiene que decirlo distinto.
-    expect(el.querySelector('.hint:not(.repos-hint)')!.textContent).toContain('todos');
-
-    comp.envs.set(['uat']);
-    await settle(fixture);
-    expect(el.querySelector('.hint:not(.repos-hint)')!.textContent).toContain('1 de 3');
-
-    comp.envs.set(['uat', 'qa']);
-    await settle(fixture);
-    expect(el.querySelector('.hint:not(.repos-hint)')!.textContent).toContain('2 de 3');
-  });
 
   it('consulta el repo que se escribió, sin el workspace', async () => {
     await consultar('yappy-trnxd-backend-payment-aggregator');
@@ -498,8 +488,10 @@ describe('DeploymentsPage', () => {
     fixture: ComponentFixture<DeploymentsPage>;
   }> {
     const fixture = TestBed.createComponent(DeploymentsPage);
+    const comp = fixture.componentInstance as any;
+    comp.mode.set('repo');
     await settle(fixture);
-    return { comp: fixture.componentInstance as any, el: fixture.nativeElement as HTMLElement, fixture };
+    return { comp, el: fixture.nativeElement as HTMLElement, fixture };
   }
 
   /**
