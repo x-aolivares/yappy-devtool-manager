@@ -160,88 +160,7 @@
     @if (!data.environments.length) {
       <p class="muted">No hay ambientes de AWS en la configuración.</p>
     } @else {
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Ambiente</th>
-            <th>Región</th>
-            <th>Rama</th>
-            <th>Bitbucket</th>
-            <th>Task def</th>
-            <th>Pipeline</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of data.environments; track row.env) {
-            <tr>
-              <td><strong>{{ row.env.toUpperCase() }}</strong></td>
-              <td class="muted">{{ row.region ?? '—' }}</td>
-              <td>
-                @if (row.branch) {
-                  <code class="branch">{{ row.branch }}</code>
-                } @else {
-                  <span class="muted">—</span>
-                }
-                @if (row.message) {
-                  <div class="muted note">
-                    {{ row.message }}
-                    @if (row.status === 'circleci_unavailable') {
-                      <button type="button" class="linkish" (click)="explainRow(row)">Cómo arreglarlo</button>
-                    }
-                  </div>
-                }
-              </td>
-              <td>
-                @if (row.bitbucket_branch_url) {
-                  <a class="external-link" [href]="row.bitbucket_branch_url" target="_blank" rel="noopener noreferrer">
-                    Abrir rama
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                      <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
-                    </svg>
-                  </a>
-                } @else {
-                  <span class="muted">—</span>
-                }
-              </td>
-              <td>
-                @if (row.task_definition_revision != null) {
-                  @if (row.task_definition_url) {
-                    <a class="external-link" [href]="row.service_url || row.task_definition_url" target="_blank" rel="noopener noreferrer">
-                      rev {{ row.task_definition_revision }}
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
-                      </svg>
-                    </a>
-                  } @else {
-                    <span class="muted">rev {{ row.task_definition_revision }}</span>
-                  }
-                } @else {
-                  <span class="muted">—</span>
-                }
-              </td>
-              <td>
-                @if (row.pipeline_id != null) {
-                  @if (row.pipeline_url) {
-                    <a class="external-link mono" [href]="row.pipeline_url" target="_blank" rel="noopener noreferrer">
-                      {{ row.pipeline_id }}
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
-                      </svg>
-                    </a>
-                  } @else {
-                    <span class="mono">{{ row.pipeline_id }}</span>
-                  }
-                  @if (row.branch_from_pipeline != null) {
-                    <div class="muted note">desde <span class="mono">{{ row.branch_from_pipeline }}</span></div>
-                  }
-                } @else {
-                  <span class="muted">—</span>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <ng-container *ngTemplateOutlet="envTables; context: { $implicit: repoGroups() }" />
     }
   </div>
 }
@@ -253,97 +172,110 @@
       <span class="muted">{{ selectedFlow()?.repos.length ?? 0 }} repositorios</span>
     </div>
 
-    @for (group of flowGroups(); track group.env) {
-      <div class="env-table-title">
-        <span class="env-pill">{{ group.env.toUpperCase() }}</span>
-        @if (group.region) {
-          <span class="muted">{{ group.region }}</span>
-        }
-      </div>
-      <table class="table table--deploy">
-        <colgroup>
-          <col class="col-repo" />
-          <col class="col-branch" />
-          <col class="col-link" />
-          <col class="col-task" />
-          <col class="col-pipe" />
-        </colgroup>
-        <thead>
+    <ng-container *ngTemplateOutlet="envTables; context: { $implicit: flowGroups() }" />
+  </div>
+}
+
+<!-- La tabla de despliegues es una sola: la usan el modo flujo y el modo repositorio. -->
+<ng-template #envTables let-groups>
+  @for (group of groups; track group.env) {
+    <div class="env-table-title">
+      <span class="env-pill">{{ group.env.toUpperCase() }}</span>
+      @if (group.region) {
+        <span class="muted">{{ group.region }}</span>
+      }
+    </div>
+    <table class="table table--deploy">
+      <colgroup>
+        <col class="col-repo" />
+        <col class="col-branch" />
+        <col class="col-link" />
+        <col class="col-task" />
+        <col class="col-pipe" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Repositorio</th>
+          <th>Rama</th>
+          <th>Bitbucket</th>
+          <th>Task def</th>
+          <th>Pipeline</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of group.rows; track item.repo) {
           <tr>
-            <th>Repositorio</th>
-            <th>Rama</th>
-            <th>Bitbucket</th>
-            <th>Task def</th>
-            <th>Pipeline</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of group.rows; track item.repo) {
-            <tr>
-              <td class="repo-name" [title]="item.repo">{{ item.repo }}</td>
-              <td>
-                @if (item.row?.branch) {
-                  <code class="branch">{{ item.row!.branch }}</code>
-                } @else {
-                  <span class="muted">—</span>
-                }
-                @if (item.row?.message) {
-                  <div class="muted note">{{ item.row!.message }}</div>
-                } @else if (item.error) {
-                  <div class="muted note">{{ item.error }}</div>
-                }
-              </td>
-              <td>
-                @if (item.row?.bitbucket_branch_url) {
-                  <a class="external-link" [href]="item.row!.bitbucket_branch_url" target="_blank" rel="noopener noreferrer">
-                    Abrir rama
+            <td class="repo-name" [title]="item.repo">{{ item.repo }}</td>
+            <td>
+              @if (item.row?.branch) {
+                <code class="branch">{{ item.row.branch }}</code>
+              } @else {
+                <span class="muted">—</span>
+              }
+              @if (item.row?.message) {
+                <div class="muted note">
+                  {{ item.row.message }}
+                  @if (item.row.status === 'circleci_unavailable') {
+                    <button type="button" class="linkish" (click)="explainRow(item.row)">Cómo arreglarlo</button>
+                  }
+                </div>
+              } @else if (item.error) {
+                <div class="muted note">{{ item.error }}</div>
+              }
+            </td>
+            <td>
+              @if (item.row?.bitbucket_branch_url) {
+                <a class="external-link" [href]="item.row.bitbucket_branch_url" target="_blank" rel="noopener noreferrer">
+                  Abrir rama
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                  </svg>
+                </a>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+            <td>
+              @if (item.row?.task_definition_revision != null) {
+                @if (item.row.service_url || item.row.task_definition_url) {
+                  <a class="external-link" [href]="item.row.service_url || item.row.task_definition_url" target="_blank" rel="noopener noreferrer">
+                    rev {{ item.row.task_definition_revision }}
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                       <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
                     </svg>
                   </a>
                 } @else {
-                  <span class="muted">—</span>
+                  <span class="muted">rev {{ item.row.task_definition_revision }}</span>
                 }
-              </td>
-              <td>
-                @if (item.row?.task_definition_revision != null) {
-                  @if (item.row.task_definition_url) {
-                    <a class="external-link" [href]="item.row.service_url || item.row.task_definition_url" target="_blank" rel="noopener noreferrer">
-                      rev {{ item.row.task_definition_revision }}
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
-                      </svg>
-                    </a>
-                  } @else {
-                    <span class="muted">rev {{ item.row.task_definition_revision }}</span>
-                  }
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+            <td>
+              @if (item.row?.pipeline_id != null) {
+                @if (item.row.pipeline_url) {
+                  <a class="external-link mono" [href]="item.row.pipeline_url" target="_blank" rel="noopener noreferrer">
+                    {{ item.row.pipeline_id }}
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                    </svg>
+                  </a>
                 } @else {
-                  <span class="muted">—</span>
+                  <span class="mono">{{ item.row.pipeline_id }}</span>
                 }
-              </td>
-              <td>
-                @if (item.row?.pipeline_id != null) {
-                  @if (item.row.pipeline_url) {
-                    <a class="external-link mono" [href]="item.row.pipeline_url" target="_blank" rel="noopener noreferrer">
-                      {{ item.row.pipeline_id }}
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
-                      </svg>
-                    </a>
-                  } @else {
-                    <span class="mono">{{ item.row.pipeline_id }}</span>
-                  }
-                } @else {
-                  <span class="muted">—</span>
+                @if (item.row.branch_from_pipeline != null) {
+                  <div class="muted note">desde <span class="mono">{{ item.row.branch_from_pipeline }}</span></div>
                 }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-  </div>
-}
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</ng-template>
 
 @if (modalOpen(); as _open) {
   <div class="modal-backdrop" (click)="closeModal()"></div>

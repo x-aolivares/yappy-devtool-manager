@@ -243,14 +243,17 @@ describe('DeploymentsPage', () => {
     expect(asked).toEqual(['yappy-trnxd-backend-payment-aggregator']);
   });
 
-  it('pide un ambiente por fila', async () => {
+  it('dibuja una tabla por ambiente, igual que el modo flujo', async () => {
     const { el } = await consultar('repo');
 
-    const filas = el.querySelectorAll('tbody tr');
-    expect(filas.length).toBe(2);
-    expect(filas[0].textContent).toContain('QA');
-    expect(filas[0].textContent).toContain('feature/xyz');
-    expect(filas[1].textContent).toContain('PROD');
+    const titulos = [...el.querySelectorAll('.env-table-title .env-pill')].map((p) => p.textContent);
+    expect(titulos).toEqual(['QA', 'PROD']);
+    const tablas = el.querySelectorAll('table.table--deploy');
+    expect(tablas.length).toBe(2);
+    expect(tablas[0].querySelector('tbody tr')!.textContent).toContain('feature/xyz');
+    // La región va en el título de la tabla, no como columna.
+    const columnas = [...tablas[0].querySelectorAll('th')].map((th) => th.textContent);
+    expect(columnas).toEqual(['Repositorio', 'Rama', 'Bitbucket', 'Task def', 'Pipeline']);
   });
 
   it('sin repo no pregunta nada y lo explica en un modal', async () => {

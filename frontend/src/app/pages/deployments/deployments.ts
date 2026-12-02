@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   DeploymentFlow,
   DeploymentFlowUpsert,
@@ -41,7 +42,7 @@ interface FlowEnvGroup {
 @Component({
   selector: 'app-deployments-page',
   standalone: true,
-  imports: [BusyModal, NoticeModal, RepoPicker],
+  imports: [BusyModal, NoticeModal, RepoPicker, NgTemplateOutlet],
   templateUrl: './deployments.html',
   host: {
     '(document:keydown.escape)': 'onEscape()',
@@ -69,6 +70,18 @@ export class DeploymentsPage {
   flowError = signal('');
   flowGroups = signal<FlowEnvGroup[]>([]);
   flowQueriedName = signal('');
+
+  // El modo repositorio se dibuja con la misma tabla que el modo flujo: una por
+  // ambiente, con el repo como fila. Así las dos vistas no se separan.
+  repoGroups = computed<FlowEnvGroup[]>(() => {
+    const data = this.result();
+    if (!data) return [];
+    return data.environments.map((row) => ({
+      env: row.env,
+      region: row.region ?? null,
+      rows: [{ repo: data.repo, row, error: null }],
+    }));
+  });
 
   modalOpen = signal(false);
   modalNotice = signal(false);
