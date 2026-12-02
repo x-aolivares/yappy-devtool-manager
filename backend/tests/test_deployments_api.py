@@ -319,5 +319,32 @@ def test_la_rama_conocida_genera_el_link_de_bitbucket(sin_circleci, monkeypatch)
 
     assert row["status"] == "ok"
     assert row["bitbucket_branch_url"] == (
-        "https://bitbucket.org/bg-ti/repo/src/feature/rev-router-fix/"
+        "https://bitbucket.org/bg-ti/repo/src/abc1234/?at=feature%2Frev-router-fix"
+    )
+
+
+def test_el_link_usa_el_repo_real_de_bitbucket_del_pipeline(sin_circleci, monkeypatch):
+    """El proyecto de CircleCI puede llamarse distinto al repo de Bitbucket."""
+    monkeypatch.setattr(
+        Config,
+        "with_env",
+        classmethod(lambda cls, env: _Cfg(env=env, CIRCLECI_TOKEN="t")),
+    )
+    monkeypatch.setattr(
+        ecs_branch,
+        "_pipeline",
+        lambda repo, slug, token, pid: {
+            "vcs": {
+                "target_repository_url": "https://bitbucket.org/bg-ti/repo-interbanking",
+                "revision": "98c64984e84d",
+                "branch": "release/REP-330049",
+            }
+        },
+    )
+
+    row = ecs_branch.environment_deployment("repo", "qa", PARAMETERS)
+
+    assert row["bitbucket_branch_url"] == (
+        "https://bitbucket.org/bg-ti/repo-interbanking/src/98c64984e84d/"
+        "?at=release%2FREP-330049"
     )

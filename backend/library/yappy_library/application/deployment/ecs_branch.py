@@ -270,6 +270,9 @@ def _source_from_pipeline(pipeline: dict, repo: str, slug: str, token: str) -> d
         "source_pipeline_id": None,
         "branch_from_pipeline": None,
         "url": pipeline.get("url"),
+        # El repo real de Bitbucket. Puede no llamarse como el proyecto de
+        # CircleCI (`commercial` vs `commercial-interbanking`).
+        "repository_url": _repository_url(vcs),
     }
     if result["branch"]:
         return result
@@ -357,6 +360,13 @@ def _branch_from_revision(revision: str | None, repo: str, slug: str, token: str
         page_token = page.get("next_page_token")
         if not page_token:
             break
+    return None
+
+
+def _repository_url(vcs: dict) -> str | None:
+    url = vcs.get("target_repository_url") or vcs.get("origin_repository_url")
+    if isinstance(url, str) and url.startswith("https://bitbucket.org/"):
+        return url.rstrip("/").removesuffix(".git")
     return None
 
 
@@ -460,13 +470,20 @@ def environment_deployment(
     except DeploymentUnresolved as exc:
         row.update(status=exc.status, message=exc.message)
         return row
+    repository_url = source.pop("repository_url", None)
     row.update(status="ok", message=None, **source)
     branch = row.get("branch")
     if branch:
-        encoded_branch = urllib.parse.quote(branch, safe="/")
-        row["bitbucket_branch_url"] = (
-            f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}/src/{encoded_branch}/"
-        )
+        base = repository_url or f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}"
+        commit = row.get("commit")
+        if commit:
+            # Es la forma que abre la web de Bitbucket: commit en la ruta y la
+            # rama en `?at=`. `src/<rama>/` no resuelve ramas `release/...`.
+            at = urllib.parse.quote(branch, safe="")
+            row["bitbucket_branch_url"] = f"{base}/src/{commit}/?at={at}"
+        else:
+            encoded_branch = urllib.parse.quote(branch, safe="/")
+            row["bitbucket_branch_url"] = f"{base}/src/{encoded_branch}/"
     return row
 
 
