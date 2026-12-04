@@ -66,11 +66,11 @@ const OK_WITH_SUBJECT: DeploymentsBranchesResponse = {
   ...OK,
   environments: [
     {
-      ...OK.environments[0],
+      ...OK.environments![0],
       commit: 'ca67134f650e362133e51a9ffdb8e5ddc7fa53a5',
       commit_subject: 'fix: una cosa puntual',
     },
-    OK.environments[1],
+    OK.environments![1],
   ],
 };
 
@@ -254,7 +254,7 @@ describe('DeploymentsPage', () => {
     expect(tablas[0].querySelector('tbody tr')!.textContent).toContain('feature/xyz');
     // La región va en el título de la tabla, no como columna.
     const columnas = [...tablas[0].querySelectorAll('th')].map((th) => th.textContent);
-    expect(columnas).toEqual(['Repositorio', 'Rama', 'Bitbucket', 'Task def', 'Pipeline']);
+    expect(columnas).toEqual(['Repositorio', 'Versión', 'Rama', 'Bitbucket', 'Task def', 'Pipeline']);
   });
 
   it('sin repo no pregunta nada y lo explica en un modal', async () => {
@@ -276,7 +276,7 @@ describe('DeploymentsPage', () => {
         ...OK,
         environments: [
           {
-            ...OK.environments[0],
+            ...OK.environments![0],
             status: 'circleci_unavailable',
             branch: null,
             commit: null,
@@ -357,7 +357,7 @@ describe('DeploymentsPage', () => {
         ...OK,
         environments: [
           {
-            ...OK.environments[0],
+            ...OK.environments![0],
             status: 'circleci_unavailable',
             branch: null,
             message: 'Falta CIRCLECI_TOKEN en la config.',
@@ -430,7 +430,7 @@ describe('DeploymentsPage', () => {
         ...OK,
         environments: [
           {
-            ...OK.environments[0],
+            ...OK.environments![0],
             bitbucket_branch_url:
               'https://bitbucket.org/bg-ti/yappy-trnxd-backend-payment-aggregator/src/feature/xyz/',
             task_definition_url:
@@ -459,7 +459,7 @@ describe('DeploymentsPage', () => {
         ...OK,
         environments: [
           {
-            ...OK.environments[0],
+            ...OK.environments![0],
             tag: 'uat-210',
             branch_from_pipeline: 210,
           },

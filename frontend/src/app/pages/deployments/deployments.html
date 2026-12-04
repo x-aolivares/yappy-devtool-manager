@@ -182,8 +182,8 @@
       <table class="table table--deploy">
         <colgroup>
           <col class="col-repo" />
-          <col class="col-branch" />
           <col class="col-version" />
+          <col class="col-branch" />
           <col class="col-link" />
           <col class="col-task" />
           <col class="col-pipe" />
@@ -191,8 +191,8 @@
         <thead>
           <tr>
             <th>Repositorio</th>
-            <th>Rama</th>
             <th>Versión</th>
+            <th>Rama</th>
             <th>Bitbucket</th>
             <th>Task def</th>
             <th>Pipeline</th>
@@ -202,15 +202,15 @@
           <tr>
             <td class="repo-cell"><span class="repo-name">{{ data.repo }}</span></td>
             <td>
-              @if (data.default_branch) {
-                <code class="branch">{{ data.default_branch }}</code>
+              @if (data.version) {
+                <code class="branch">{{ data.version }}</code>
               } @else {
                 <span class="muted">—</span>
               }
             </td>
             <td>
-              @if (data.version) {
-                <code class="branch">{{ data.version }}</code>
+              @if (data.default_branch) {
+                <code class="branch">{{ data.default_branch }}</code>
               } @else {
                 <span class="muted">—</span>
               }
@@ -259,8 +259,8 @@
       <table class="table table--deploy">
         <colgroup>
           <col class="col-repo" />
-          <col class="col-branch" />
           <col class="col-version" />
+          <col class="col-branch" />
           <col class="col-link" />
           <col class="col-task" />
           <col class="col-pipe" />
@@ -268,8 +268,8 @@
         <thead>
           <tr>
             <th>Repositorio</th>
-            <th>Rama</th>
             <th>Versión</th>
+            <th>Rama</th>
             <th>Bitbucket</th>
             <th>Task def</th>
             <th>Pipeline</th>
@@ -280,16 +280,16 @@
             <tr>
               <td class="repo-cell"><span class="repo-name">{{ item.repo }}</span></td>
               <td>
-                <code class="branch">{{ item.default_branch }}</code>
-                @if (item.language) { <div class="muted note">{{ item.language }}</div> }
-              </td>
-              <td>
                 @if (item.version) {
                   <code class="branch">{{ item.version }}</code>
                 } @else {
                   <span class="muted">—</span>
                 }
                 @if (item.error) { <div class="muted note">{{ item.error }}</div> }
+              </td>
+              <td>
+                <code class="branch">{{ item.default_branch }}</code>
+                @if (item.language) { <div class="muted note">{{ item.language }}</div> }
               </td>
               <td>
                 @if (item.bitbucket_default_branch_url) {
@@ -343,8 +343,8 @@
     <table class="table table--deploy">
       <colgroup>
         <col class="col-repo" />
-        <col class="col-branch" />
         <col class="col-version" />
+        <col class="col-branch" />
         <col class="col-link" />
         <col class="col-task" />
         <col class="col-pipe" />
@@ -352,8 +352,8 @@
       <thead>
         <tr>
           <th>Repositorio</th>
-          <th>Rama</th>
           <th>Versión</th>
+          <th>Rama</th>
           <th>Bitbucket</th>
           <th>Task def</th>
           <th>Pipeline</th>
@@ -363,6 +363,13 @@
         @for (item of group.rows; track item.repo) {
           <tr>
             <td class="repo-name" [title]="item.repo">{{ item.repo }}</td>
+            <td>
+              @if (item.version) {
+                <code class="branch">{{ item.version }}</code>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
             <td>
               @if (item.row?.branch) {
                 <code class="branch">{{ item.row.branch }}</code>
@@ -378,13 +385,6 @@
                 </div>
               } @else if (item.error) {
                 <div class="muted note">{{ item.error }}</div>
-              }
-            </td>
-            <td>
-              @if (item.version) {
-                <code class="branch">{{ item.version }}</code>
-              } @else {
-                <span class="muted">—</span>
               }
             </td>
             <td>
