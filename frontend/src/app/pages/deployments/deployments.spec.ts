@@ -116,6 +116,7 @@ describe('DeploymentsPage', () => {
               return reposAnswer();
             },
             cachedRepos: () => cachedCatalog,
+            libraries: () => Promise.resolve({ libraries: [] }),
             listFlows: () => Promise.resolve({ flows: [] }),
             createFlow: () => Promise.resolve({ id: 'f1', name: 'x', repos: ['a', 'b'], created_at: '', updated_at: '' }),
             updateFlow: () => Promise.resolve({ id: 'f1', name: 'x', repos: ['a', 'b'], created_at: '', updated_at: '' }),
@@ -268,6 +269,22 @@ describe('DeploymentsPage', () => {
     expect(asked).toEqual([]);
     expect(el.querySelector('app-notice-modal')).not.toBeNull();
     expect(el.querySelector('.notice-modal')!.textContent).toContain('Falta el repositorio');
+  });
+
+  it('sin BITBUCKET_SPECIAL_DEFINITIONS muestra un modal con el ejemplo', async () => {
+    const fixture = TestBed.createComponent(DeploymentsPage);
+    const comp = fixture.componentInstance as any;
+    comp.setMode('library');
+    await settle(fixture);
+
+    const fail = comp.failure();
+    expect(fail?.title).toContain('BITBUCKET_SPECIAL_DEFINITIONS');
+    expect(fail?.snippet).toContain('repositories');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-notice-modal')).not.toBeNull();
+    expect(el.querySelector('.notice-modal')!.textContent).toContain(
+      'BITBUCKET_SPECIAL_DEFINITIONS',
+    );
   });
 
   it('una fila que no se completó conserva lo que sí se resolvió', async () => {

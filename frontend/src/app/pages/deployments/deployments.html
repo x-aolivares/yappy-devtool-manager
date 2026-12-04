@@ -80,16 +80,6 @@
           }
         </p>
       </div>
-    } @else if (mode() === 'library') {
-      <div class="field" style="margin-bottom:0">
-        <div class="field-label-row">
-          <span class="field-label">Librerías configuradas</span>
-          <span class="pill-actions">
-            <button type="button" class="linkish" (click)="loadLibraries()" [disabled]="librariesLoading()">Actualizar</button>
-          </span>
-        </div>
-        <p class="muted hint">Se leen desde <code>BITBUCKET_SPECIAL_DEFINITIONS</code> (env.base). Sin ambientes AWS / JFrog.</p>
-      </div>
     } @else {
       <div class="field" style="margin-bottom:0">
         <div class="field-label-row">

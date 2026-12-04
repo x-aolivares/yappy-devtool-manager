@@ -22,6 +22,20 @@ import { copyText } from '../../core/copy';
 
 type DeploymentMode = 'repo' | 'flow' | 'library';
 
+/** Qué mostrar cuando BITBUCKET_SPECIAL_DEFINITIONS no existe, está vacía o no es JSON. */
+const EMPTY_LIBRARIES_HELP: FailureExplained = {
+  title: 'BITBUCKET_SPECIAL_DEFINITIONS está vacía',
+  detail:
+    'No hay librerías configuradas: la variable no existe, está vacía o no es un JSON válido.',
+  steps: [
+    'Abrí backend/config/env.base y agregá la variable BITBUCKET_SPECIAL_DEFINITIONS.',
+    'Es un JSON en una sola línea: una lista de definiciones con default_branch, language y repositories.',
+    'Reiniciá `yappy web` para que lea el archivo y volvé a entrar a Librería.',
+  ],
+  snippet:
+    'BITBUCKET_SPECIAL_DEFINITIONS=[{"default_branch":"master","language":"JAVA","repositories":["yappy-common-backend-library"]}]',
+};
+
 interface FlowDraft {
   id: string | null;
   name: string;
@@ -403,7 +417,9 @@ export class DeploymentsPage {
       const res = await this.api.libraries(signal);
       if (!this.slot.finish(signal)) return;
       this.librariesLoading.set(false);
-      this.libraries.set(res.libraries ?? []);
+      const items = res.libraries ?? [];
+      this.libraries.set(items);
+      if (!items.length) this.failure.set(EMPTY_LIBRARIES_HELP);
     } catch (err) {
       if (!this.slot.finish(signal)) return;
       this.librariesLoading.set(false);
