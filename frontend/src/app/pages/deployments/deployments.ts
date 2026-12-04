@@ -19,7 +19,7 @@ import { NoticeModal } from '../../components/notice-modal/notice-modal';
 import { RepoPicker } from '../../components/repo-picker/repo-picker';
 import { copyText } from '../../core/copy';
 
-type DeploymentMode = 'repo' | 'flow';
+type DeploymentMode = 'repo' | 'flow' | 'library';
 
 interface FlowDraft {
   id: string | null;
@@ -245,9 +245,15 @@ export class DeploymentsPage {
     const signal = this.slot.begin();
 
     try {
-      const known = new Set(this.availableEnvs().map((e) => e.env));
-      const selected = this.envs().filter((e) => known.has(e));
-      const res = await this.api.branches(repo, selected.length ? selected : undefined, signal);
+      let envs: string[] | undefined;
+      if (this.mode() === 'library') {
+        envs = undefined;
+      } else {
+        const known = new Set(this.availableEnvs().map((e) => e.env));
+        const selected = this.envs().filter((e) => known.has(e));
+        envs = selected.length ? selected : undefined;
+      }
+      const res = await this.api.branches(repo, envs, signal);
       if (!this.slot.finish(signal)) return;
       this.busy.set(false);
       this.data.set(res);

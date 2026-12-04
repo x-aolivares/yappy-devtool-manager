@@ -16,38 +16,44 @@
             <input type="radio" name="mode" value="flow" [checked]="mode() === 'flow'" (change)="setMode('flow')" />
             Flujo
           </label>
+          <label>
+            <input type="radio" name="mode" value="library" [checked]="mode() === 'library'" (change)="setMode('library')" />
+            Librería
+          </label>
         </div>
       </div>
     </div>
 
-    <div class="filter-col filter-col--divider">
-      <div class="pill-group">
-        <div class="pill-label-row">
-          <span class="pill-label">Ambientes</span>
-          <span class="pill-actions">
-            <button type="button" class="linkish" (click)="setAllEnvs(true)">Todos</button>
-            <button type="button" class="linkish" (click)="setAllEnvs(false)">Ninguno</button>
-          </span>
-        </div>
-        <div class="env-toggle-list" role="group" aria-label="Ambientes a consultar">
-          @for (e of availableEnvs(); track e.env) {
-            <button
-              type="button"
-              class="env-toggle"
-              [class.selected]="envs().includes(e.env)"
-              [attr.aria-pressed]="envs().includes(e.env)"
-              (click)="toggleEnv(e.env)"
-            >{{ e.env }}</button>
-          }
+    @if (mode() !== 'library') {
+      <div class="filter-col filter-col--divider">
+        <div class="pill-group">
+          <div class="pill-label-row">
+            <span class="pill-label">Ambientes</span>
+            <span class="pill-actions">
+              <button type="button" class="linkish" (click)="setAllEnvs(true)">Todos</button>
+              <button type="button" class="linkish" (click)="setAllEnvs(false)">Ninguno</button>
+            </span>
+          </div>
+          <div class="env-toggle-list" role="group" aria-label="Ambientes a consultar">
+            @for (e of availableEnvs(); track e.env) {
+              <button
+                type="button"
+                class="env-toggle"
+                [class.selected]="envs().includes(e.env)"
+                [attr.aria-pressed]="envs().includes(e.env)"
+                (click)="toggleEnv(e.env)"
+              >{{ e.env }}</button>
+            }
+          </div>
         </div>
       </div>
-    </div>
+    }
   </div>
 
   <div class="section-divider">
-    @if (mode() === 'repo') {
+    @if (mode() === 'repo' || mode() === 'library') {
       <div class="field" style="margin-bottom:0">
-        <label class="field-label" for="repo">Repositorio</label>
+        <label class="field-label" for="repo">{{ mode() === 'library' ? 'Librería' : 'Repositorio' }}</label>
         <div class="field-row">
           <app-repo-picker
             [value]="repo()"
@@ -146,7 +152,7 @@
   </app-notice-modal>
 }
 
-@if (mode() === 'repo' && result(); as data) {
+@if ((mode() === 'repo' || mode() === 'library') && result(); as data) {
   <div class="panel">
     <div class="section-title">
       <strong>{{ data.kind === 'library' ? data.repo : data.service_name }}</strong>
