@@ -167,6 +167,7 @@
         <colgroup>
           <col class="col-repo" />
           <col class="col-branch" />
+          <col class="col-version" />
           <col class="col-link" />
           <col class="col-task" />
           <col class="col-pipe" />
@@ -175,6 +176,7 @@
           <tr>
             <th>Repositorio</th>
             <th>Rama</th>
+            <th>Versión</th>
             <th>Bitbucket</th>
             <th>Task def</th>
             <th>Pipeline</th>
@@ -189,10 +191,12 @@
               } @else {
                 <span class="muted">—</span>
               }
+            </td>
+            <td>
               @if (data.version) {
-                <div class="muted note">pom.xml: {{ data.version }}</div>
+                <code class="branch">{{ data.version }}</code>
               } @else {
-                <div class="muted note">No se pudo leer la versión del pom.xml.</div>
+                <span class="muted">—</span>
               }
             </td>
             <td>
@@ -251,6 +255,7 @@
       <colgroup>
         <col class="col-repo" />
         <col class="col-branch" />
+        <col class="col-version" />
         <col class="col-link" />
         <col class="col-task" />
         <col class="col-pipe" />
@@ -259,6 +264,7 @@
         <tr>
           <th>Repositorio</th>
           <th>Rama</th>
+          <th>Versión</th>
           <th>Bitbucket</th>
           <th>Task def</th>
           <th>Pipeline</th>
@@ -283,6 +289,13 @@
                 </div>
               } @else if (item.error) {
                 <div class="muted note">{{ item.error }}</div>
+              }
+            </td>
+            <td>
+              @if (item.version) {
+                <code class="branch">{{ item.version }}</code>
+              } @else {
+                <span class="muted">—</span>
               }
             </td>
             <td>

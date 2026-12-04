@@ -649,16 +649,18 @@ def test_deployment_report_library_fallback_on_404(monkeypatch):
     monkeypatch.setattr(ecs_branch, "read_circleci_parameters", _boom)
     monkeypatch.setattr(ecs_branch, "repo_default_branch", lambda repo, cfg: "development")
     monkeypatch.setattr(ecs_branch, "read_pom_version", lambda repo, branch, cfg: "9.10.1")
+    monkeypatch.setattr(ecs_branch, "read_branch_head_commit", lambda repo, branch, cfg: "abc123")
 
     report = ecs_branch.deployment_report("yappy-common-backend-library", ["qa"])
 
     assert report["kind"] == "library"
     assert report["default_branch"] == "development"
+    assert report["default_branch_commit"] == "abc123"
     assert report["version"] == "9.10.1"
     assert report["version_source"] == "pom.xml (development)"
     assert report["group_name"] is None
     assert report["environments"] == []
-    assert report["bitbucket_default_branch_url"] == "https://bitbucket.org/bg-ti/yappy-common-backend-library/src/development/"
+    assert report["bitbucket_default_branch_url"] == "https://bitbucket.org/bg-ti/yappy-common-backend-library/src/abc123/?at=development"
 
 
 def test_deployment_report_library_fallback_on_missing_group(monkeypatch):

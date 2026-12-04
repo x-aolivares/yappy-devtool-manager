@@ -3543,6 +3543,17 @@
             ],
             "title": "Default Branch"
           },
+          "default_branch_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Branch Commit"
+          },
           "bitbucket_default_branch_url": {
             "anyOf": [
               {

@@ -204,6 +204,35 @@ def read_pom_version(repo: str, branch: str, cfg) -> str | None:
     return _extract_pom_version(body)
 
 
+def read_branch_head_commit(repo: str, branch: str, cfg) -> str | None:
+    """Último commit (hash) de la rama en Bitbucket."""
+    workspace = bitbucket_workspace(cfg)
+    token = cfg.get("BITBUCKET_TOKEN")
+    if not token:
+        return None
+    url = (
+        f"{BITBUCKET_API}/repositories/{workspace}/{repo}/refs/branches/"
+        f"{urllib.parse.quote(branch, safe='')}"
+    )
+    try:
+        body = _http_get(
+            url,
+            {
+                "Authorization": f"Bearer {token.strip()}",
+                "Accept": "application/json",
+            },
+        )
+    except DeploymentUnresolved:
+        return None
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError:
+        return None
+    target = data.get("target") if isinstance(data, dict) else None
+    commit = target.get("hash") if isinstance(target, dict) else None
+    return commit if isinstance(commit, str) and commit else None
+
+
 def task_definition_family(parameters: dict, env: str) -> str:
     """`yappy-<group>-<service>-<env>-family`.
 
@@ -616,8 +645,14 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
         if not _is_library_parameters_error(exc):
             raise
         version = read_pom_version(repo, default_branch, cfg)
+        commit = read_branch_head_commit(repo, default_branch, cfg)
         base = f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}"
-        encoded_branch = urllib.parse.quote(default_branch, safe="/")
+        if commit:
+            at = urllib.parse.quote(default_branch, safe="")
+            bitbucket_url = f"{base}/src/{commit}/?at={at}"
+        else:
+            encoded_branch = urllib.parse.quote(default_branch, safe="/")
+            bitbucket_url = f"{base}/src/{encoded_branch}/"
         return {
             "repo": repo,
             "kind": "library",
@@ -626,7 +661,8 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
             "cluster": None,
             "task_definition_type": None,
             "default_branch": default_branch,
-            "bitbucket_default_branch_url": f"{base}/src/{encoded_branch}/",
+            "default_branch_commit": commit,
+            "bitbucket_default_branch_url": bitbucket_url,
             "version": version,
             "version_source": f"pom.xml ({default_branch})" if version else None,
             "environments": [],
@@ -655,6 +691,7 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
         "cluster": parameters.get("cluster"),
         "task_definition_type": parameters.get("task_definition_type"),
         "default_branch": default_branch,
+        "default_branch_commit": None,
         "bitbucket_default_branch_url": None,
         "version": None,
         "version_source": None,

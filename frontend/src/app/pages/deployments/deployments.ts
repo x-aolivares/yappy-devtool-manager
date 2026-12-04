@@ -32,6 +32,7 @@ interface FlowEnvRow {
   row: DeploymentEnvInfo | null;
   error: string | null;
   defaultBranch: string | null;
+  version: string | null;
 }
 
 interface FlowEnvGroup {
@@ -91,7 +92,7 @@ export class DeploymentsPage {
     return (data.environments ?? []).map((row) => ({
       env: row.env,
       region: row.region ?? null,
-      rows: [{ repo: data.repo, row, error: null, defaultBranch: data.default_branch ?? null }],
+      rows: [{ repo: data.repo, row, error: null, defaultBranch: data.default_branch ?? null, version: null }],
     }));
   });
 
@@ -534,7 +535,7 @@ export class DeploymentsPage {
           const msg = toApiError(result.reason).message;
           selected.forEach((env) => {
             const g = byEnv.get(env);
-            if (g) g.rows.push({ repo, row: null, error: msg, defaultBranch: null });
+            if (g) g.rows.push({ repo, row: null, error: msg, defaultBranch: null, version: null });
           });
           return;
         }
@@ -553,9 +554,9 @@ export class DeploymentsPage {
                 image: null,
                 status: 'ok',
                 branch: res.default_branch ?? null,
+                commit: res.default_branch_commit ?? null,
                 bitbucket_branch_url: res.bitbucket_default_branch_url ?? null,
                 pipeline_id: null,
-                commit: null,
                 commit_subject: null,
                 tag: null,
                 source_pipeline_id: null,
@@ -563,10 +564,11 @@ export class DeploymentsPage {
                 pipeline_url: null,
                 task_definition_url: null,
                 service_url: null,
-                message: res.version ? `pom.xml: ${res.version}` : 'No se pudo leer la versión del pom.xml.',
+                message: null,
               },
               error: null,
               defaultBranch,
+              version: res.version ?? null,
             });
           });
           return;
@@ -581,6 +583,7 @@ export class DeploymentsPage {
             row,
             error: row ? null : 'Sin datos para este ambiente.',
             defaultBranch,
+            version: null,
           });
         });
       });
