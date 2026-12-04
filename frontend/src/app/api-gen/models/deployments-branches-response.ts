@@ -5,9 +5,12 @@ import { DeploymentEnvInfo } from '../models/deployment-env-info';
 export interface DeploymentsBranchesResponse {
   cluster?: (string | null);
   default_branch?: (string | null);
-  environments: Array<DeploymentEnvInfo>;
-  group_name: string;
+  environments?: Array<DeploymentEnvInfo>;
+  group_name?: (string | null);
+  kind?: 'ecs' | 'library';
   repo: string;
-  service_name: string;
+  service_name?: (string | null);
   task_definition_type?: (string | null);
+  version?: (string | null);
+  version_source?: (string | null);
 }

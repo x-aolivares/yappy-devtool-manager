@@ -2821,3 +2821,15 @@ button.danger-tinted {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.library-version {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+}
+
+.library-version__value {
+  font-size: 1.1rem;
+  color: var(--sys-text);
+}

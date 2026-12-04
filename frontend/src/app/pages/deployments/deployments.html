@@ -149,15 +149,30 @@
 @if (mode() === 'repo' && result(); as data) {
   <div class="panel">
     <div class="section-title">
-      <strong>{{ data.service_name }}</strong>
+      <strong>{{ data.kind === 'library' ? data.repo : data.service_name }}</strong>
       <span class="muted">
-        grupo {{ data.group_name }}
-        @if (data.task_definition_type) { · {{ data.task_definition_type }} }
-        @if (data.cluster) { · cluster {{ data.cluster }} }
+        @if (data.kind === 'library') {
+          librería
+          @if (data.default_branch) { · rama por defecto {{ data.default_branch }} }
+        } @else {
+          grupo {{ data.group_name }}
+          @if (data.task_definition_type) { · {{ data.task_definition_type }} }
+          @if (data.cluster) { · cluster {{ data.cluster }} }
+        }
       </span>
     </div>
 
-    @if (!data.environments.length) {
+    @if (data.kind === 'library') {
+      <div class="library-version">
+        <span class="muted">Versión en pom.xml</span>
+        @if (data.version) {
+          <strong class="library-version__value">{{ data.version }}</strong>
+          @if (data.version_source) { <span class="muted">({{ data.version_source }})</span> }
+        } @else {
+          <span class="muted">No se pudo leer la versión del pom.xml en la rama por defecto.</span>
+        }
+      </div>
+    } @else if (!data.environments.length) {
       <p class="muted">No hay ambientes de AWS en la configuración.</p>
     } @else {
       <ng-container *ngTemplateOutlet="envTables; context: { $implicit: repoGroups() }" />

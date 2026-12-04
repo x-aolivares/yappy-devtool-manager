@@ -137,35 +137,71 @@ def read_circleci_parameters(repo: str, cfg) -> dict:
     return parameters
 
 
-def repo_default_branch(repo: str, cfg) -> str | None:
-    """Rama principal del repo en Bitbucket (`mainbranch.name`).
+def repo_default_branch(repo: str, cfg) -> str:
+    """Rama base por defecto para worktrees/comandos.
 
-    Se usa para autocompletar comandos de worktree. Si Bitbucket no contesta o
-    el repo no expone mainbranch, devuelve None: la UI puede caer en un fallback
-    sin romper la consulta de despliegue.
+    No se consulta a Bitbucket: sale de `BITBUCKET_SPECIAL_DEFINITIONS` en la
+    config (JSON). Los repos no listados caen en `master`. Esto evita depender
+    de `mainbranch.name` (que puede ser `development`) cuando la convención real
+    del repo es otra.
     """
+    raw = (cfg.get("BITBUCKET_SPECIAL_DEFINITIONS") or "").strip()
+    if not raw:
+        return "master"
+    try:
+        definitions = json.loads(raw)
+    except Exception:
+        return "master"
+    if not isinstance(definitions, list):
+        return "master"
+    for item in definitions:
+        if not isinstance(item, dict):
+            continue
+        branch = item.get("default_branch")
+        repos = item.get("repositories")
+        if isinstance(branch, str) and branch and isinstance(repos, list) and repo in repos:
+            return branch
+    return "master"
+
+
+def _extract_pom_version(pom_xml: str) -> str | None:
+    """Extrae /project/version del pom.xml (ignora la versión del parent)."""
+    try:
+        import xml.etree.ElementTree as ET
+
+        root = ET.fromstring(pom_xml)
+    except Exception:
+        return None
+    ns = ""
+    if root.tag.startswith("{"):
+        ns = root.tag.split("}", 1)[0] + "}"
+    ver = root.find(f"{ns}version")
+    if ver is not None and ver.text and ver.text.strip():
+        return ver.text.strip()
+    return None
+
+
+def read_pom_version(repo: str, branch: str, cfg) -> str | None:
+    """Lee la versión del pom.xml del repo en la rama dada (Bitbucket)."""
     workspace = bitbucket_workspace(cfg)
     token = cfg.get("BITBUCKET_TOKEN")
     if not token:
         return None
-    url = f"{BITBUCKET_API}/repositories/{workspace}/{repo}?fields=mainbranch.name"
+    url = (
+        f"{BITBUCKET_API}/repositories/{workspace}/{repo}/src/"
+        f"{urllib.parse.quote(branch, safe='/')}/pom.xml"
+    )
     try:
         body = _http_get(
             url,
             {
                 "Authorization": f"Bearer {token.strip()}",
-                "Accept": "application/json",
+                "Accept": "application/xml,text/plain,*/*",
             },
         )
     except DeploymentUnresolved:
         return None
-    try:
-        data = json.loads(body)
-    except json.JSONDecodeError:
-        return None
-    mainbranch = data.get("mainbranch") if isinstance(data, dict) else None
-    name = mainbranch.get("name") if isinstance(mainbranch, dict) else None
-    return name if isinstance(name, str) and name else None
+    return _extract_pom_version(body)
 
 
 def task_definition_family(parameters: dict, env: str) -> str:
@@ -557,10 +593,41 @@ def environment_deployment(
     return row
 
 
+def _is_library_parameters_error(exc: DeploymentUnresolved) -> bool:
+    """Errores que indican que el repo no es un servicio ECS desplegable.
+
+    Librerías (publican a JFrog, etc.) no tienen parameters.json de ECS o no
+    traen group_name/service_name. Eso no es un fallo de consulta: es otro tipo
+    de repo.
+    """
+    if exc.status == "http_error" and " 404 " in exc.message:
+        return True
+    if exc.status == "bad_parameters" and "no trae" in exc.message:
+        return True
+    return False
+
+
 def deployment_report(repo: str, envs: list[str]) -> dict:
     cfg = Config()
-    parameters = read_circleci_parameters(repo, cfg)
     default_branch = repo_default_branch(repo, cfg)
+    try:
+        parameters = read_circleci_parameters(repo, cfg)
+    except DeploymentUnresolved as exc:
+        if not _is_library_parameters_error(exc):
+            raise
+        version = read_pom_version(repo, default_branch, cfg)
+        return {
+            "repo": repo,
+            "kind": "library",
+            "group_name": None,
+            "service_name": None,
+            "cluster": None,
+            "task_definition_type": None,
+            "default_branch": default_branch,
+            "version": version,
+            "version_source": f"pom.xml ({default_branch})" if version else None,
+            "environments": [],
+        }
 
     def _row(env: str) -> dict:
         # `environment_deployment` resuelve su propia Config si no se le pasa una.
@@ -579,10 +646,13 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
 
     return {
         "repo": repo,
+        "kind": "ecs",
         "group_name": parameters["group_name"],
         "service_name": parameters["service_name"],
         "cluster": parameters.get("cluster"),
         "task_definition_type": parameters.get("task_definition_type"),
         "default_branch": default_branch,
+        "version": None,
+        "version_source": None,
         "environments": rows,
     }

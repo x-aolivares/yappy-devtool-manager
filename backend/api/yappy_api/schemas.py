@@ -577,12 +577,15 @@ class DeploymentEnvInfo(BaseModel):
 
 class DeploymentsBranchesResponse(BaseModel):
     repo: str
-    group_name: str
-    service_name: str
+    kind: Literal["ecs", "library"] = "ecs"
+    group_name: str | None = None
+    service_name: str | None = None
     cluster: str | None = None
     task_definition_type: str | None = None
     default_branch: str | None = None
-    environments: list[DeploymentEnvInfo]
+    version: str | None = None
+    version_source: str | None = None
+    environments: list[DeploymentEnvInfo] = []
 
 
 class DeploymentReposResponse(BaseModel):

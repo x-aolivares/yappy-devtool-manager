@@ -606,22 +606,26 @@ def test_the_slug_prefix_is_not_just_the_bitbucket_workspace():
     )
 
 
-def test_repo_default_branch_returns_mainbranch(monkeypatch):
-    def _get(url, headers):
-        return json.dumps({"mainbranch": {"name": "master"}})
-    monkeypatch.setattr(ecs_branch, "_http_get", _get)
-    assert ecs_branch.repo_default_branch("repo", _Cfg(BITBUCKET_TOKEN="t")) == "master"
+def test_repo_default_branch_defaults_to_master():
+    assert ecs_branch.repo_default_branch("repo", _Cfg()) == "master"
 
 
-def test_repo_default_branch_returns_none_without_token():
-    assert ecs_branch.repo_default_branch("repo", _Cfg()) is None
+def test_repo_default_branch_uses_special_definitions():
+    cfg = _Cfg(
+        BITBUCKET_SPECIAL_DEFINITIONS=json.dumps([
+            {
+                "default_branch": "development",
+                "repositories": ["yappy-common-backend-library", "yappy-common-backend-parent"],
+            }
+        ])
+    )
+    assert ecs_branch.repo_default_branch("yappy-common-backend-library", cfg) == "development"
+    assert ecs_branch.repo_default_branch("yappy-common-backend-parent", cfg) == "development"
+    assert ecs_branch.repo_default_branch("yappy-trnxd-backend-payment-router", cfg) == "master"
 
 
-def test_repo_default_branch_returns_none_on_error(monkeypatch):
-    def _get(url, headers):
-        raise ecs_branch.DeploymentUnresolved("http_error", "404 Not Found")
-    monkeypatch.setattr(ecs_branch, "_http_get", _get)
-    assert ecs_branch.repo_default_branch("repo", _Cfg(BITBUCKET_TOKEN="t")) is None
+def test_repo_default_branch_falls_back_on_bad_json():
+    assert ecs_branch.repo_default_branch("repo", _Cfg(BITBUCKET_SPECIAL_DEFINITIONS="{nope")) == "master"
 
 
 def test_deployment_report_includes_default_branch(monkeypatch):
@@ -638,3 +642,58 @@ def test_deployment_report_includes_default_branch(monkeypatch):
     assert report["default_branch"] == "master"
     assert report["repo"] == "repo-x"
     assert report["environments"][0]["env"] == "qa"
+
+def test_deployment_report_library_fallback_on_404(monkeypatch):
+    def _boom(repo, cfg):
+        raise ecs_branch.DeploymentUnresolved("http_error", "https://x/.../parameters.json respondió 404 Not Found")
+    monkeypatch.setattr(ecs_branch, "read_circleci_parameters", _boom)
+    monkeypatch.setattr(ecs_branch, "repo_default_branch", lambda repo, cfg: "development")
+    monkeypatch.setattr(ecs_branch, "read_pom_version", lambda repo, branch, cfg: "9.10.1")
+
+    report = ecs_branch.deployment_report("yappy-common-backend-library", ["qa"])
+
+    assert report["kind"] == "library"
+    assert report["default_branch"] == "development"
+    assert report["version"] == "9.10.1"
+    assert report["version_source"] == "pom.xml (development)"
+    assert report["group_name"] is None
+    assert report["environments"] == []
+
+
+def test_deployment_report_library_fallback_on_missing_group(monkeypatch):
+    def _boom(repo, cfg):
+        raise ecs_branch.DeploymentUnresolved("bad_parameters", "El parameters.json no trae 'group_name'.")
+    monkeypatch.setattr(ecs_branch, "read_circleci_parameters", _boom)
+    monkeypatch.setattr(ecs_branch, "repo_default_branch", lambda repo, cfg: "development")
+    monkeypatch.setattr(ecs_branch, "read_pom_version", lambda repo, branch, cfg: "13.1.1")
+
+    report = ecs_branch.deployment_report("yappy-common-backend-parent", ["qa"])
+
+    assert report["kind"] == "library"
+    assert report["version"] == "13.1.1"
+
+
+def test_deployment_report_non_library_error_still_raises(monkeypatch):
+    def _boom(repo, cfg):
+        raise ecs_branch.DeploymentUnresolved("bitbucket_unauthorized", "401")
+    monkeypatch.setattr(ecs_branch, "read_circleci_parameters", _boom)
+    monkeypatch.setattr(ecs_branch, "repo_default_branch", lambda repo, cfg: "master")
+
+    try:
+        ecs_branch.deployment_report("repo-x", ["qa"])
+    except ecs_branch.DeploymentUnresolved as exc:
+        assert exc.status == "bitbucket_unauthorized"
+    else:
+        raise AssertionError("debió propagar el error")
+
+
+def test_extract_pom_version_reads_project_version():
+    pom = '''<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.2</version></parent>
+  <groupId>com.yappy</groupId><artifactId>backend-parent</artifactId><version>13.0.3</version>
+</project>'''
+    assert ecs_branch._extract_pom_version(pom) == "13.0.3"
+
+
+def test_extract_pom_version_returns_none_when_missing():
+    assert ecs_branch._extract_pom_version("<project></project>") is None

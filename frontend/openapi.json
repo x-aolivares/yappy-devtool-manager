@@ -3479,12 +3479,35 @@
             "type": "string",
             "title": "Repo"
           },
-          "group_name": {
+          "kind": {
             "type": "string",
+            "enum": [
+              "ecs",
+              "library"
+            ],
+            "title": "Kind",
+            "default": "ecs"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Group Name"
           },
           "service_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Service Name"
           },
           "cluster": {
@@ -3520,20 +3543,40 @@
             ],
             "title": "Default Branch"
           },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "version_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Source"
+          },
           "environments": {
             "items": {
               "$ref": "#/components/schemas/DeploymentEnvInfo"
             },
             "type": "array",
-            "title": "Environments"
+            "title": "Environments",
+            "default": []
           }
         },
         "type": "object",
         "required": [
-          "repo",
-          "group_name",
-          "service_name",
-          "environments"
+          "repo"
         ],
         "title": "DeploymentsBranchesResponse"
       },

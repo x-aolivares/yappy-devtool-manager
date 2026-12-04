@@ -541,6 +541,17 @@ export class DeploymentsPage {
 
         const res = result.value;
         const defaultBranch = res.default_branch ?? null;
+        if (res.kind === 'library') {
+          const msg = res.version
+            ? `Librería · versión ${res.version}${res.version_source ? ` (${res.version_source})` : ''}`
+            : 'Librería · no se pudo leer la versión del pom.xml';
+          selected.forEach((env) => {
+            const g = byEnv.get(env);
+            if (!g) return;
+            g.rows.push({ repo, row: null, error: msg, defaultBranch });
+          });
+          return;
+        }
         selected.forEach((env) => {
           const g = byEnv.get(env);
           if (!g) return;
