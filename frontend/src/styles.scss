@@ -2740,11 +2740,12 @@ button.danger-tinted {
 .flow-repo-results button[data-added='true'] { color: var(--muted); }
 
 .table--deploy { table-layout: fixed; }
-.table--deploy .col-repo { width: 36%; }
-.table--deploy .col-branch { width: 26%; }
-.table--deploy .col-pipe { width: 9%; }
-.table--deploy .col-task { width: 9%; }
-.table--deploy .col-link { width: 20%; }
+.table--deploy .col-repo { width: 32%; }
+.table--deploy .col-branch { width: 22%; }
+.table--deploy .col-version { width: 10%; }
+.table--deploy .col-link { width: 16%; }
+.table--deploy .col-task { width: 10%; }
+.table--deploy .col-pipe { width: 10%; }
 .table--deploy td, .table--deploy th { overflow: hidden; text-overflow: ellipsis; }
 .table--deploy td.repo-name {
   font-family: var(--sys-mono);
