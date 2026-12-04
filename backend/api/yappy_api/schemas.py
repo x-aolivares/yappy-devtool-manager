@@ -583,6 +583,7 @@ class DeploymentsBranchesResponse(BaseModel):
     cluster: str | None = None
     task_definition_type: str | None = None
     default_branch: str | None = None
+    bitbucket_default_branch_url: str | None = None
     version: str | None = None
     version_source: str | None = None
     environments: list[DeploymentEnvInfo] = []

@@ -3543,6 +3543,17 @@
             ],
             "title": "Default Branch"
           },
+          "bitbucket_default_branch_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bitbucket Default Branch Url"
+          },
           "version": {
             "anyOf": [
               {

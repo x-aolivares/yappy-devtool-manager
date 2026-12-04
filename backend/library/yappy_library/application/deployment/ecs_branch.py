@@ -616,6 +616,8 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
         if not _is_library_parameters_error(exc):
             raise
         version = read_pom_version(repo, default_branch, cfg)
+        base = f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}"
+        encoded_branch = urllib.parse.quote(default_branch, safe="/")
         return {
             "repo": repo,
             "kind": "library",
@@ -624,6 +626,7 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
             "cluster": None,
             "task_definition_type": None,
             "default_branch": default_branch,
+            "bitbucket_default_branch_url": f"{base}/src/{encoded_branch}/",
             "version": version,
             "version_source": f"pom.xml ({default_branch})" if version else None,
             "environments": [],
@@ -652,6 +655,7 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
         "cluster": parameters.get("cluster"),
         "task_definition_type": parameters.get("task_definition_type"),
         "default_branch": default_branch,
+        "bitbucket_default_branch_url": None,
         "version": None,
         "version_source": None,
         "environments": rows,

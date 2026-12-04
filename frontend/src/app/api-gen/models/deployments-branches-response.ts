@@ -3,6 +3,7 @@
 
 import { DeploymentEnvInfo } from '../models/deployment-env-info';
 export interface DeploymentsBranchesResponse {
+  bitbucket_default_branch_url?: (string | null);
   cluster?: (string | null);
   default_branch?: (string | null);
   environments?: Array<DeploymentEnvInfo>;

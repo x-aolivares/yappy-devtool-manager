@@ -542,13 +542,32 @@ export class DeploymentsPage {
         const res = result.value;
         const defaultBranch = res.default_branch ?? null;
         if (res.kind === 'library') {
-          const msg = res.version
-            ? `Librería · versión ${res.version}${res.version_source ? ` (${res.version_source})` : ''}`
-            : 'Librería · no se pudo leer la versión del pom.xml';
           selected.forEach((env) => {
             const g = byEnv.get(env);
             if (!g) return;
-            g.rows.push({ repo, row: null, error: msg, defaultBranch });
+            g.rows.push({
+              repo,
+              row: {
+                env,
+                region: null,
+                image: null,
+                status: 'ok',
+                branch: res.default_branch ?? null,
+                bitbucket_branch_url: res.bitbucket_default_branch_url ?? null,
+                pipeline_id: null,
+                commit: null,
+                commit_subject: null,
+                tag: null,
+                source_pipeline_id: null,
+                branch_from_pipeline: null,
+                pipeline_url: null,
+                task_definition_url: null,
+                service_url: null,
+                message: res.version ? `pom.xml: ${res.version}` : 'No se pudo leer la versión del pom.xml.',
+              },
+              error: null,
+              defaultBranch,
+            });
           });
           return;
         }

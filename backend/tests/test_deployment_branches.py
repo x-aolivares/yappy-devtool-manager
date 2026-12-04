@@ -658,6 +658,7 @@ def test_deployment_report_library_fallback_on_404(monkeypatch):
     assert report["version_source"] == "pom.xml (development)"
     assert report["group_name"] is None
     assert report["environments"] == []
+    assert report["bitbucket_default_branch_url"] == "https://bitbucket.org/bg-ti/yappy-common-backend-library/src/development/"
 
 
 def test_deployment_report_library_fallback_on_missing_group(monkeypatch):

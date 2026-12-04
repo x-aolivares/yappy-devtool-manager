@@ -163,15 +163,55 @@
     </div>
 
     @if (data.kind === 'library') {
-      <div class="library-version">
-        <span class="muted">Versión en pom.xml</span>
-        @if (data.version) {
-          <strong class="library-version__value">{{ data.version }}</strong>
-          @if (data.version_source) { <span class="muted">({{ data.version_source }})</span> }
-        } @else {
-          <span class="muted">No se pudo leer la versión del pom.xml en la rama por defecto.</span>
-        }
-      </div>
+      <table class="table table--deploy">
+        <colgroup>
+          <col class="col-repo" />
+          <col class="col-branch" />
+          <col class="col-link" />
+          <col class="col-task" />
+          <col class="col-pipe" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama</th>
+            <th>Bitbucket</th>
+            <th>Task def</th>
+            <th>Pipeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="repo-cell"><span class="repo-name">{{ data.repo }}</span></td>
+            <td>
+              @if (data.default_branch) {
+                <code class="branch">{{ data.default_branch }}</code>
+              } @else {
+                <span class="muted">—</span>
+              }
+              @if (data.version) {
+                <div class="muted note">pom.xml: {{ data.version }}</div>
+              } @else {
+                <div class="muted note">No se pudo leer la versión del pom.xml.</div>
+              }
+            </td>
+            <td>
+              @if (data.bitbucket_default_branch_url) {
+                <a class="external-link" [href]="data.bitbucket_default_branch_url" target="_blank" rel="noopener noreferrer">
+                  Abrir rama
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                  </svg>
+                </a>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+            <td class="muted">—</td>
+            <td class="muted">—</td>
+          </tr>
+        </tbody>
+      </table>
     } @else if (!(data.environments?.length)) {
       <p class="muted">No hay ambientes de AWS en la configuración.</p>
     } @else {
