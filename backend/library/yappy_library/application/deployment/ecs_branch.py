@@ -137,6 +137,37 @@ def read_circleci_parameters(repo: str, cfg) -> dict:
     return parameters
 
 
+def repo_default_branch(repo: str, cfg) -> str | None:
+    """Rama principal del repo en Bitbucket (`mainbranch.name`).
+
+    Se usa para autocompletar comandos de worktree. Si Bitbucket no contesta o
+    el repo no expone mainbranch, devuelve None: la UI puede caer en un fallback
+    sin romper la consulta de despliegue.
+    """
+    workspace = bitbucket_workspace(cfg)
+    token = cfg.get("BITBUCKET_TOKEN")
+    if not token:
+        return None
+    url = f"{BITBUCKET_API}/repositories/{workspace}/{repo}?fields=mainbranch.name"
+    try:
+        body = _http_get(
+            url,
+            {
+                "Authorization": f"Bearer {token.strip()}",
+                "Accept": "application/json",
+            },
+        )
+    except DeploymentUnresolved:
+        return None
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError:
+        return None
+    mainbranch = data.get("mainbranch") if isinstance(data, dict) else None
+    name = mainbranch.get("name") if isinstance(mainbranch, dict) else None
+    return name if isinstance(name, str) and name else None
+
+
 def task_definition_family(parameters: dict, env: str) -> str:
     """`yappy-<group>-<service>-<env>-family`.
 
@@ -527,7 +558,9 @@ def environment_deployment(
 
 
 def deployment_report(repo: str, envs: list[str]) -> dict:
-    parameters = read_circleci_parameters(repo, Config())
+    cfg = Config()
+    parameters = read_circleci_parameters(repo, cfg)
+    default_branch = repo_default_branch(repo, cfg)
 
     def _row(env: str) -> dict:
         # `environment_deployment` resuelve su propia Config si no se le pasa una.
@@ -550,5 +583,6 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
         "service_name": parameters["service_name"],
         "cluster": parameters.get("cluster"),
         "task_definition_type": parameters.get("task_definition_type"),
+        "default_branch": default_branch,
         "environments": rows,
     }

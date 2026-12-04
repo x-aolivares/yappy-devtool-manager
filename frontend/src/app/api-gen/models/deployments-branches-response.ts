@@ -4,6 +4,7 @@
 import { DeploymentEnvInfo } from '../models/deployment-env-info';
 export interface DeploymentsBranchesResponse {
   cluster?: (string | null);
+  default_branch?: (string | null);
   environments: Array<DeploymentEnvInfo>;
   group_name: string;
   repo: string;

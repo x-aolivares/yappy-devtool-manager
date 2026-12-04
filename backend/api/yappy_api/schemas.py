@@ -581,6 +581,7 @@ class DeploymentsBranchesResponse(BaseModel):
     service_name: str
     cluster: str | None = None
     task_definition_type: str | None = None
+    default_branch: str | None = None
     environments: list[DeploymentEnvInfo]
 
 

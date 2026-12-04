@@ -3509,6 +3509,17 @@
             ],
             "title": "Task Definition Type"
           },
+          "default_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Branch"
+          },
           "environments": {
             "items": {
               "$ref": "#/components/schemas/DeploymentEnvInfo"

@@ -604,3 +604,37 @@ def test_the_slug_prefix_is_not_just_the_bitbucket_workspace():
         ecs_branch.circleci_slug_prefix(_Cfg(CIRCLECI_SLUG_PREFIX="bb/otro/"))
         == "bb/otro/"
     )
+
+
+def test_repo_default_branch_returns_mainbranch(monkeypatch):
+    def _get(url, headers):
+        return json.dumps({"mainbranch": {"name": "master"}})
+    monkeypatch.setattr(ecs_branch, "_http_get", _get)
+    assert ecs_branch.repo_default_branch("repo", _Cfg(BITBUCKET_TOKEN="t")) == "master"
+
+
+def test_repo_default_branch_returns_none_without_token():
+    assert ecs_branch.repo_default_branch("repo", _Cfg()) is None
+
+
+def test_repo_default_branch_returns_none_on_error(monkeypatch):
+    def _get(url, headers):
+        raise ecs_branch.DeploymentUnresolved("http_error", "404 Not Found")
+    monkeypatch.setattr(ecs_branch, "_http_get", _get)
+    assert ecs_branch.repo_default_branch("repo", _Cfg(BITBUCKET_TOKEN="t")) is None
+
+
+def test_deployment_report_includes_default_branch(monkeypatch):
+    monkeypatch.setattr(ecs_branch, "read_circleci_parameters", lambda repo, cfg: dict(PARAMETERS))
+    monkeypatch.setattr(ecs_branch, "repo_default_branch", lambda repo, cfg: "master")
+    monkeypatch.setattr(
+        ecs_branch,
+        "environment_deployment",
+        lambda repo, env, params, cfg=None: {"env": env, "status": "ok", "branch": "release/x"},
+    )
+
+    report = ecs_branch.deployment_report("repo-x", ["qa"])
+
+    assert report["default_branch"] == "master"
+    assert report["repo"] == "repo-x"
+    assert report["environments"][0]["env"] == "qa"

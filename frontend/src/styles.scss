@@ -129,6 +129,7 @@ html {
      el azul de acento no es el mismo en claro (`#0071e3`) que en oscuro
      (`#0a84ff`): un literal se veía bien en un tema y cortado en el otro. */
   --sys-focus-ring: rgb(0 113 227 / 0.28);
+  --sys-content-width-factor: 0.8;
 
   /* Alias semánticos para que las plantillas de Yappy no dependan del tema */
   --bg: var(--sys-surface);
@@ -2560,6 +2561,13 @@ button.danger-tinted {
   font-weight: 700;
 }
 
+.env-title-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .env-pill {
   display: inline-flex;
   align-items: center;
@@ -2646,6 +2654,25 @@ button.danger-tinted {
   gap: 0.5rem;
   padding: 0.75rem 1rem 1rem;
   border-top: 0.0625rem solid var(--border);
+}
+
+.modal__actions .action-btn {
+  min-width: 7.5rem;
+  justify-content: center;
+}
+
+.modal.modal--wide {
+  width: min(calc((100vw - 16rem) * var(--sys-content-width-factor, 0.8)), calc(100vw - 2rem));
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --sys-content-width-factor: 1;
+  }
+
+  .modal.modal--wide {
+    width: calc(100vw - 2rem);
+  }
 }
 
 .modal__actions .danger-link {

@@ -31,6 +31,7 @@ interface FlowEnvRow {
   repo: string;
   row: DeploymentEnvInfo | null;
   error: string | null;
+  defaultBranch: string | null;
 }
 
 interface FlowEnvGroup {
@@ -63,6 +64,17 @@ export class DeploymentsPage {
   failure = signal<FailureExplained | null>(null);
   copied = signal(false);
 
+  worktreeModalOpen = signal(false);
+  worktreeEnv = signal('');
+  worktreeRegion = signal<string | null>(null);
+  worktreeContext = signal('');
+  worktreeRows = signal<FlowEnvRow[]>([]);
+  worktreeName = signal('');
+  worktreeCommands = signal('');
+  worktreeOmitted = signal<{ repo: string; reason: string }[]>([]);
+  worktreeCopied = signal(false);
+  worktreeGenerated = signal(false);
+
   flows = signal<DeploymentFlow[]>([]);
   flowsError = signal('');
   selectedFlowId = signal('');
@@ -79,7 +91,7 @@ export class DeploymentsPage {
     return data.environments.map((row) => ({
       env: row.env,
       region: row.region ?? null,
-      rows: [{ repo: data.repo, row, error: null }],
+      rows: [{ repo: data.repo, row, error: null, defaultBranch: data.default_branch ?? null }],
     }));
   });
 
@@ -278,6 +290,64 @@ export class DeploymentsPage {
     setTimeout(() => this.copied.set(false), 1500);
   }
 
+  openWorktreeModal(env: string, region: string | null, rows: FlowEnvRow[], context: string): void {
+    this.worktreeEnv.set(env);
+    this.worktreeRegion.set(region);
+    this.worktreeContext.set(context);
+    this.worktreeRows.set(rows);
+    this.worktreeName.set('');
+    this.worktreeCommands.set('');
+    this.worktreeOmitted.set([]);
+    this.worktreeGenerated.set(false);
+    this.worktreeCopied.set(false);
+    this.worktreeModalOpen.set(true);
+  }
+
+  closeWorktreeModal(): void {
+    this.worktreeModalOpen.set(false);
+  }
+
+  generateWorktreeCommands(): void {
+    const workBranch = this.worktreeName().trim();
+    const rows = this.worktreeRows();
+    if (!workBranch) {
+      this.worktreeCommands.set('# Escribe el nombre del worktree para generar los comandos.');
+      this.worktreeOmitted.set(rows.map((r) => ({ repo: r.repo, reason: 'Nombre del worktree vacío.' })));
+      this.worktreeGenerated.set(true);
+      this.worktreeCopied.set(false);
+      return;
+    }
+    const generated: string[] = [];
+    const omitted: { repo: string; reason: string }[] = [];
+    for (const item of rows) {
+      const branch = item.row?.branch ?? null;
+      if (!branch) {
+        const reason = item.error || item.row?.message || 'Sin rama desplegada en este ambiente.';
+        omitted.push({ repo: item.repo, reason });
+        continue;
+      }
+      const defaultBranch = item.defaultBranch || 'master';
+      const safeWork = workBranch.replace(/"/g, '\\"');
+      const safeDefault = defaultBranch.replace(/"/g, '\\"');
+      const safeRelease = branch.replace(/"/g, '\\"');
+      generated.push(
+        `gaw-all "${item.repo}$" --default-branch ${safeDefault} --work-branch ${safeWork} --release-branch ${safeRelease}`,
+      );
+    }
+    this.worktreeCommands.set(generated.length ? generated.join('\n') : '# No hay repos con rama desplegada en este ambiente.');
+    this.worktreeOmitted.set(omitted);
+    this.worktreeGenerated.set(true);
+    this.worktreeCopied.set(false);
+  }
+
+  copyWorktreeCommands(): void {
+    const text = this.worktreeCommands();
+    if (!text || text.startsWith('#')) return;
+    copyText(text);
+    this.worktreeCopied.set(true);
+    setTimeout(() => this.worktreeCopied.set(false), 1500);
+  }
+
   closeFailure(): void {
     this.failure.set(null);
   }
@@ -340,6 +410,10 @@ export class DeploymentsPage {
   }
 
   onEscape(): void {
+    if (this.worktreeModalOpen()) {
+      this.closeWorktreeModal();
+      return;
+    }
     if (this.modalOpen()) this.closeModal();
   }
 
@@ -460,18 +534,24 @@ export class DeploymentsPage {
           const msg = toApiError(result.reason).message;
           selected.forEach((env) => {
             const g = byEnv.get(env);
-            if (g) g.rows.push({ repo, row: null, error: msg });
+            if (g) g.rows.push({ repo, row: null, error: msg, defaultBranch: null });
           });
           return;
         }
 
         const res = result.value;
+        const defaultBranch = res.default_branch ?? null;
         selected.forEach((env) => {
           const g = byEnv.get(env);
           if (!g) return;
           const row = res.environments.find((e) => e.env === env) ?? null;
           if (row?.region && !g.region) g.region = row.region;
-          g.rows.push({ repo, row, error: row ? null : 'Sin datos para este ambiente.' });
+          g.rows.push({
+            repo,
+            row,
+            error: row ? null : 'Sin datos para este ambiente.',
+            defaultBranch,
+          });
         });
       });
 

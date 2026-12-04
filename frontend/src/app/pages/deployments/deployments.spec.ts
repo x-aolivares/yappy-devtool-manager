@@ -31,6 +31,7 @@ const OK: DeploymentsBranchesResponse = {
   service_name: 'payment-aggregator',
   cluster: 'capabilities',
   task_definition_type: 'backend',
+  default_branch: 'master',
   environments: [
     {
       env: 'qa',
@@ -585,6 +586,58 @@ describe('DeploymentsPage', () => {
 
       expect(await opciones(fixture, el)).toEqual(CATALOG.repositories);
       expect(el.querySelector('.repos-hint')!.textContent).toContain('no se pudo actualizar');
+    });
+  });
+
+  describe('generar worktree', () => {
+    it('muestra el botón por cada tabla de ambiente en modo repo', async () => {
+      const { el } = await consultar('repo');
+
+      const botones = [...el.querySelectorAll('.env-title-actions button')].map((b) =>
+        b.textContent?.trim(),
+      );
+      expect(botones).toEqual(['Generar worktree...', 'Generar worktree...']);
+    });
+
+    it('abre el modal con el ambiente de la tabla y genera comandos', async () => {
+      const { comp, el, fixture } = await consultar('repo');
+      const boton = el.querySelector('.env-title-actions button') as HTMLButtonElement;
+
+      boton.click();
+      await settle(fixture);
+
+      expect(comp.worktreeModalOpen()).toBe(true);
+      expect(el.querySelector('#wt-modal-title')?.textContent).toContain('Generar comandos de worktree');
+      expect(el.textContent).toContain('QA');
+
+      const input = el.querySelector<HTMLInputElement>('#wt-name')!;
+      input.value = 'wb/fix-ledger-multiorder';
+      input.dispatchEvent(new Event('input'));
+      await settle(fixture);
+
+      const generar = [...el.querySelectorAll('.modal__actions button')].find((b) =>
+        b.textContent?.includes('Generar'),
+      ) as HTMLButtonElement;
+      generar.click();
+      await settle(fixture);
+
+      const pre = el.querySelector('.notice-snippet')?.textContent ?? '';
+      expect(pre).toContain('gaw-all "yappy-trnxd-backend-payment-aggregator$"');
+      expect(pre).toContain('--default-branch master');
+      expect(pre).toContain('--work-branch wb/fix-ledger-multiorder');
+      expect(pre).toContain('--release-branch feature/xyz');
+    });
+
+    it('omite repos sin rama desplegada y muestra el motivo', async () => {
+      const { comp, fixture } = await consultar('repo');
+      comp.openWorktreeModal('prod', 'us-west-1', comp.repoGroups()[1].rows, 'repo');
+      comp.worktreeName.set('wb/test');
+      comp.generateWorktreeCommands();
+      await settle(fixture);
+
+      expect(comp.worktreeCommands()).toContain('# No hay repos con rama desplegada');
+      expect(comp.worktreeOmitted()[0]?.repo).toBe('yappy-trnxd-backend-payment-aggregator');
+      expect(comp.worktreeOmitted()[0]?.reason).toContain('ECS no tiene la familia');
     });
   });
 });

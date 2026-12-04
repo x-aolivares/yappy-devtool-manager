@@ -6,6 +6,22 @@
   <div class="filter-cols">
     <div class="filter-col">
       <div class="pill-group">
+        <span class="pill-label">Modo</span>
+        <div class="radio-row" role="radiogroup" aria-label="Modo de consulta">
+          <label>
+            <input type="radio" name="mode" value="repo" [checked]="mode() === 'repo'" (change)="setMode('repo')" />
+            Repositorio
+          </label>
+          <label>
+            <input type="radio" name="mode" value="flow" [checked]="mode() === 'flow'" (change)="setMode('flow')" />
+            Flujo
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-col filter-col--divider">
+      <div class="pill-group">
         <div class="pill-label-row">
           <span class="pill-label">Ambientes</span>
           <span class="pill-actions">
@@ -23,22 +39,6 @@
               (click)="toggleEnv(e.env)"
             >{{ e.env }}</button>
           }
-        </div>
-      </div>
-    </div>
-
-    <div class="filter-col filter-col--divider">
-      <div class="pill-group">
-        <span class="pill-label">Modo</span>
-        <div class="radio-row" role="radiogroup" aria-label="Modo de consulta">
-          <label>
-            <input type="radio" name="mode" value="repo" [checked]="mode() === 'repo'" (change)="setMode('repo')" />
-            Repositorio
-          </label>
-          <label>
-            <input type="radio" name="mode" value="flow" [checked]="mode() === 'flow'" (change)="setMode('flow')" />
-            Flujo
-          </label>
         </div>
       </div>
     </div>
@@ -184,6 +184,13 @@
       @if (group.region) {
         <span class="muted">{{ group.region }}</span>
       }
+      <span class="env-title-actions">
+        <button
+          type="button"
+          class="secondary sm"
+          (click)="openWorktreeModal(group.env, group.region, group.rows, mode() === 'flow' ? flowQueriedName() : (result()?.repo ?? repo()))"
+        >Generar worktree...</button>
+      </span>
     </div>
     <table class="table table--deploy">
       <colgroup>
@@ -362,6 +369,74 @@
       }
       <button type="button" class="secondary" (click)="closeModal()" [disabled]="savingFlow()">Cancelar</button>
       <button type="button" (click)="saveFlow()" [disabled]="!canSaveFlow() || savingFlow()">Guardar</button>
+    </div>
+  </div>
+}
+
+@if (worktreeModalOpen()) {
+  <div class="modal-backdrop" (click)="closeWorktreeModal()"></div>
+  <div class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="wt-modal-title" tabindex="-1">
+    <div class="modal__head">
+      <h2 id="wt-modal-title">Generar comandos de worktree</h2>
+      <button type="button" class="modal__x" aria-label="Cerrar" (click)="closeWorktreeModal()">✕</button>
+    </div>
+
+    <div class="modal__body">
+      <p class="muted" style="margin:0">
+        Ambiente: <strong>{{ worktreeEnv().toUpperCase() }}</strong>
+        @if (worktreeRegion()) {
+          <span>· {{ worktreeRegion() }}</span>
+        }
+        @if (worktreeContext()) {
+          <span>· {{ worktreeContext() }}</span>
+        }
+      </p>
+
+      <div class="field">
+        <label class="field-label" for="wt-name">Nombre del worktree</label>
+        <input
+          id="wt-name"
+          type="text"
+          placeholder="wb/fix-ledger-multiorder"
+          autocomplete="off"
+          [value]="worktreeName()"
+          (input)="worktreeName.set($any($event.target).value)"
+        />
+      </div>
+
+      @if (worktreeGenerated()) {
+        <div>
+          <span class="field-label">Comandos</span>
+          <pre class="notice-snippet" style="margin-top:0.5rem">{{ worktreeCommands() }}</pre>
+          <p class="muted hint" style="margin:0.625rem 0 0">
+            {{ worktreeCommands().startsWith('#') ? '0 comandos generados' : worktreeCommands().split('\n').length + ' comando' + (worktreeCommands().split('\n').length === 1 ? '' : 's') + ' generado' + (worktreeCommands().split('\n').length === 1 ? '' : 's') }}
+            de {{ worktreeRows().length }} repo{{ worktreeRows().length === 1 ? '' : 's' }}.
+          </p>
+          @if (worktreeOmitted().length) {
+            <ul class="muted hint" style="margin:0.625rem 0 0; padding-left:1.125rem">
+              @for (item of worktreeOmitted(); track item.repo) {
+                <li><strong>{{ item.repo }}</strong>: {{ item.reason }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="modal__actions wt-actions">
+      <button type="button" class="secondary action-btn" (click)="closeWorktreeModal()">Cerrar</button>
+      <button
+        type="button"
+        class="secondary action-btn"
+        (click)="copyWorktreeCommands()"
+        [disabled]="!worktreeGenerated() || worktreeCommands().startsWith('#')"
+      >{{ worktreeCopied() ? 'Copiado' : 'Copiar' }}</button>
+      <button
+        type="button"
+        class="action-btn"
+        (click)="generateWorktreeCommands()"
+        [disabled]="!worktreeName().trim()"
+      >Generar</button>
     </div>
   </div>
 }

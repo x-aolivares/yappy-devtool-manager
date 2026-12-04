@@ -175,7 +175,7 @@
    Abajo de 48rem el 80% se come aire que hace falta y el contenido vuelve a
    llenar: ahí no hay ancho que repartir. */
 main {
-  width: 80%;
+  width: calc(var(--sys-content-width-factor, 0.8) * 100%);
   margin: 0 auto;
   padding: 2rem 1.25rem;
 }

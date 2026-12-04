@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mock - Generar worktree en Deployments</title>
+  <!--
+    Mock estático para visto bueno.
+    Reutiliza tokens y clases del sistema visual real: mods/index.css (copia de frontend/src/styles.scss).
+    No es código de producción; sirve para validar layout y flujo antes de implementar.
+  -->
+  <link rel="stylesheet" href="index.css" />
+  <style>
+    /* Ajustes mínimos del mock: el componente real ya tiene estas piezas en styles.scss. */
+    .env-table-title {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      margin: 1.25rem 0 0.75rem;
+      font-size: var(--text-sm);
+      font-weight: 700;
+    }
+
+    .env-table-title:first-of-type {
+      margin-top: 0.5rem;
+    }
+
+    .env-title-actions {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .notice-snippet {
+      margin: 0;
+      padding: 0.875rem 1rem;
+      background: var(--sys-code-bg);
+      border: 0.0625rem solid var(--border);
+      border-radius: var(--sys-radius-sm);
+      font-family: var(--sys-mono);
+      font-size: var(--text-xs);
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+    }
+
+    .result-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .result-head .field-label {
+      margin: 0;
+    }
+
+    .omitted {
+      margin: 0.625rem 0 0;
+      padding-left: 1.125rem;
+      color: var(--muted);
+      font-size: var(--text-xs);
+    }
+
+    .omitted li + li {
+      margin-top: 0.25rem;
+    }
+
+    .repo-name {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .branch {
+      display: inline-block;
+      font-family: var(--sys-mono);
+      font-size: 0.8125rem;
+      background: var(--sys-code-bg);
+      padding: 0.125rem 0.375rem;
+      border-radius: 0.25rem;
+      color: var(--text);
+    }
+
+    .note {
+      margin-top: 0.25rem;
+      font-size: var(--text-xs);
+    }
+
+    .external-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: var(--text-xs);
+      white-space: nowrap;
+    }
+
+    .external-link svg {
+      width: 0.875rem;
+      height: 0.875rem;
+      flex: none;
+    }
+
+    .table td,
+    .table th {
+      vertical-align: top;
+    }
+
+    .modal.modal--wide {
+      width: min(80%, calc(100vw - 2rem));
+    }
+
+    @media (max-width: 48rem) {
+      .modal.modal--wide {
+        width: calc(100vw - 2rem);
+      }
+    }
+
+    .kbd-hint {
+      font-family: var(--sys-mono);
+      font-size: 0.9em;
+      background: var(--sys-code-bg);
+      padding: 0.05rem 0.3rem;
+      border-radius: 0.25rem;
+    }
+
+    .mock-section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 1.5rem 0 0.5rem;
+      font-size: var(--text-xxs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .mock-section-label::after {
+      content: "";
+      flex: 1;
+      height: 0.0625rem;
+      background: var(--border);
+      min-width: 3rem;
+    }
+
+    .muted-inline {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .modal__actions {
+      justify-content: flex-end;
+    }
+
+    .modal__actions .action-btn {
+      min-width: 7.5rem;
+      justify-content: center;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="shell">
+    <div class="mock-banner">
+      <strong>Mock de visto bueno</strong> — no es la implementación final. Muestra el botón
+      <strong>“Generar worktree...”</strong> en la cabecera de cada tabla de ambiente, tanto en modo
+      <strong>Flujo</strong> como en modo <strong>Repositorio</strong>. El ambiente ya viene definido por la tabla;
+      el modal solo pide el nombre del worktree.
+    </div>
+
+    <h1>Rama desplegada por ambiente</h1>
+    <p class="muted">
+      Mock centrado en el nuevo feature: generar comandos <code>gaw-all</code> para crear worktrees a partir de la
+      rama desplegada en el ambiente consultado.
+    </p>
+
+    <!-- ========================================================= -->
+    <!-- MODO FLUJO                                                -->
+    <!-- ========================================================= -->
+    <div class="mock-section-label">Modo Flujo · resultado por ambiente</div>
+
+    <div class="panel">
+      <div class="section-title">
+        <strong>Flujo de reversas</strong>
+        <span class="muted">5 repositorios · 2 ambientes consultados</span>
+      </div>
+
+      <!-- QA -->
+      <div class="env-table-title">
+        <span class="env-pill">QA</span>
+        <span class="muted">us-west-1</span>
+        <span class="env-title-actions">
+          <button type="button" class="secondary sm" onclick="openModal('QA', 'us-west-1', 'Flujo de reversas', 'flow')">
+            Generar worktree...
+          </button>
+        </span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama</th>
+            <th>Bitbucket</th>
+            <th>Task def</th>
+            <th>Pipeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-commerce-router</td>
+            <td><code class="branch">feature/rev-router-fix</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 39</td>
+            <td><span class="mono">210</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-refund-router</td>
+            <td><code class="branch">release/1.8.0</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 12</td>
+            <td><span class="mono">208</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-refund-service</td>
+            <td><code class="branch">feature/rev-router-fix</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 44</td>
+            <td><span class="mono">211</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-transactional-main</td>
+            <td><span class="muted">—</span><div class="muted note">Falta CIRCLECI_TOKEN en la config.</div></td>
+            <td><span class="muted">—</span></td>
+            <td class="muted">rev 31</td>
+            <td><span class="mono">199</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-lecture</td>
+            <td><span class="muted">—</span><div class="muted note">ECS no tiene la familia en us-west-1.</div></td>
+            <td><span class="muted">—</span></td>
+            <td><span class="muted">—</span></td>
+            <td><span class="muted">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- UAT -->
+      <div class="env-table-title" style="margin-top: 2rem;">
+        <span class="env-pill">UAT</span>
+        <span class="muted">us-east-2</span>
+        <span class="env-title-actions">
+          <button type="button" class="secondary sm" onclick="openModal('UAT', 'us-east-2', 'Flujo de reversas', 'flow')">
+            Generar worktree...
+          </button>
+        </span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama</th>
+            <th>Bitbucket</th>
+            <th>Task def</th>
+            <th>Pipeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-commerce-router</td>
+            <td><code class="branch">release/1.8.0</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 38</td>
+            <td><span class="mono">206</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-refund-router</td>
+            <td><code class="branch">release/1.8.0</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 12</td>
+            <td><span class="mono">208</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-refund-service</td>
+            <td><code class="branch">release/1.8.0</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 43</td>
+            <td><span class="mono">209</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-transactional-main</td>
+            <td><code class="branch">release/1.7.2</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 31</td>
+            <td><span class="mono">199</span></td>
+          </tr>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-lecture</td>
+            <td><span class="muted">—</span><div class="muted note">ECS no tiene la familia en us-east-2.</div></td>
+            <td><span class="muted">—</span></td>
+            <td><span class="muted">—</span></td>
+            <td><span class="muted">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODO REPOSITORIO                                          -->
+    <!-- ========================================================= -->
+    <div class="mock-section-label">Modo Repositorio · misma acción por ambiente</div>
+
+    <div class="panel">
+      <div class="section-title">
+        <strong>payment-aggregator</strong>
+        <span class="muted">grupo trnxd · backend · cluster capabilities</span>
+      </div>
+
+      <div class="env-table-title">
+        <span class="env-pill">QA</span>
+        <span class="muted">us-west-1</span>
+        <span class="env-title-actions">
+          <button type="button" class="secondary sm" onclick="openModal('QA', 'us-west-1', 'payment-aggregator', 'repo')">
+            Generar worktree...
+          </button>
+        </span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama</th>
+            <th>Bitbucket</th>
+            <th>Task def</th>
+            <th>Pipeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-payment-aggregator</td>
+            <td><code class="branch">release/REP-330049</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 39</td>
+            <td><span class="mono">210</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="env-table-title" style="margin-top: 2rem;">
+        <span class="env-pill">UAT</span>
+        <span class="muted">us-east-2</span>
+        <span class="env-title-actions">
+          <button type="button" class="secondary sm" onclick="openModal('UAT', 'us-east-2', 'payment-aggregator', 'repo')">
+            Generar worktree...
+          </button>
+        </span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama</th>
+            <th>Bitbucket</th>
+            <th>Task def</th>
+            <th>Pipeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="repo-name">yappy-trnxd-backend-payment-aggregator</td>
+            <td><code class="branch">release/REP-330049</code></td>
+            <td><a class="external-link" href="#" onclick="return false">Abrir rama <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" /></svg></a></td>
+            <td class="muted">rev 38</td>
+            <td><span class="mono">206</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: Generar worktree                                   -->
+  <!-- ========================================================= -->
+  <div class="modal-backdrop" id="wt-backdrop" onclick="closeModal()"></div>
+  <div class="modal modal--wide" id="wt-modal" role="dialog" aria-modal="true" aria-labelledby="wt-modal-title" aria-hidden="false">
+    <div class="modal__head">
+      <h2 id="wt-modal-title">Generar comandos de worktree</h2>
+      <button type="button" class="modal__x" aria-label="Cerrar" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="modal__body">
+      <p class="muted" style="margin:0">
+        Ambiente: <strong id="wt-env">QA</strong>
+        <span class="muted-inline" id="wt-region">· us-west-1</span>
+        <span class="muted-inline" id="wt-context">· Flujo: Flujo de reversas</span>
+      </p>
+
+      <div class="field">
+        <label class="field-label" for="wt-name">Nombre del worktree</label>
+        <input id="wt-name" type="text" placeholder="wb/fix-ledger-multiorder" autocomplete="off" value="wb/fix-ledger-multiorder" />
+      </div>
+
+      <div id="wt-result" style="margin-top: 0.5rem;">
+        <div class="result-head">
+          <span class="field-label">Comandos</span>
+        </div>
+        <pre class="notice-snippet" id="wt-commands">gaw-all "yappy-trnxd-backend-commerce-router$" --default-branch master --work-branch wb/fix-ledger-multiorder --release-branch feature/rev-router-fix
+gaw-all "yappy-trnxd-backend-refund-router$" --default-branch master --work-branch wb/fix-ledger-multiorder --release-branch release/1.8.0
+gaw-all "yappy-trnxd-backend-refund-service$" --default-branch master --work-branch wb/fix-ledger-multiorder --release-branch feature/rev-router-fix</pre>
+        <p class="muted hint" id="wt-summary" style="margin:0.625rem 0 0">3 comandos generados de 5 repos.</p>
+        <ul class="omitted" id="wt-omitted">
+          <li><strong>yappy-trnxd-backend-transactional-main</strong>: sin rama desplegada en QA (Falta CIRCLECI_TOKEN en la config).</li>
+          <li><strong>yappy-trnxd-backend-lecture</strong>: sin rama desplegada en QA (ECS no tiene la familia en us-west-1).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="secondary action-btn" id="wt-close" onclick="closeModal()">Cerrar</button>
+      <button type="button" class="secondary action-btn" id="wt-copy" onclick="copyCommands()">Copiar</button>
+      <button type="button" class="action-btn" id="wt-generate" onclick="generateCommands()">Generar</button>
+    </div>
+  </div>
+
+  <script>
+    // Datos mock: lo que el frontend ya tendría tras consultar. En la implementación real
+    // sale de flowGroups()/result() y del default_branch que vendrá en la respuesta.
+    const MOCK = {
+      flow: {
+        QA: {
+          env: 'QA',
+          region: 'us-west-1',
+          context: 'Flujo: Flujo de reversas',
+          rows: [
+            { repo: 'yappy-trnxd-backend-commerce-router', branch: 'feature/rev-router-fix', defaultBranch: 'master', reason: null },
+            { repo: 'yappy-trnxd-backend-refund-router', branch: 'release/1.8.0', defaultBranch: 'master', reason: null },
+            { repo: 'yappy-trnxd-backend-refund-service', branch: 'feature/rev-router-fix', defaultBranch: 'master', reason: null },
+            { repo: 'yappy-trnxd-backend-transactional-main', branch: null, defaultBranch: 'master', reason: 'Falta CIRCLECI_TOKEN en la config.' },
+            { repo: 'yappy-trnxd-backend-lecture', branch: null, defaultBranch: 'master', reason: 'ECS no tiene la familia en us-west-1.' },
+          ],
+        },
+        UAT: {
+          env: 'UAT',
+          region: 'us-east-2',
+          context: 'Flujo: Flujo de reversas',
+          rows: [
+            { repo: 'yappy-trnxd-backend-commerce-router', branch: 'release/1.8.0', defaultBranch: 'master', reason: null },
+            { repo: 'yappy-trnxd-backend-refund-router', branch: 'release/1.8.0', defaultBranch: 'master', reason: null },
+            { repo: 'yappy-trnxd-backend-refund-service', branch: 'release/1.8.0', defaultBranch: 'master', reason: null },
+            { repo: 'yappy-trnxd-backend-transactional-main', branch: 'release/1.7.2', defaultBranch: 'master', reason: null },
+            { repo: 'yappy-trnxd-backend-lecture', branch: null, defaultBranch: 'master', reason: 'ECS no tiene la familia en us-east-2.' },
+          ],
+        },
+      },
+      repo: {
+        QA: {
+          env: 'QA',
+          region: 'us-west-1',
+          context: 'Repositorio: payment-aggregator',
+          rows: [
+            { repo: 'yappy-trnxd-backend-payment-aggregator', branch: 'release/REP-330049', defaultBranch: 'master', reason: null },
+          ],
+        },
+        UAT: {
+          env: 'UAT',
+          region: 'us-east-2',
+          context: 'Repositorio: payment-aggregator',
+          rows: [
+            { repo: 'yappy-trnxd-backend-payment-aggregator', branch: 'release/REP-330049', defaultBranch: 'master', reason: null },
+          ],
+        },
+      },
+    };
+
+    let current = { mode: 'flow', env: 'QA' };
+
+    function openModal(env, region, contextName, mode) {
+      current = { mode: mode || 'flow', env };
+      const data = MOCK[current.mode][env];
+      document.getElementById('wt-env').textContent = env;
+      document.getElementById('wt-region').textContent = region ? '· ' + region : '';
+      document.getElementById('wt-context').textContent = data ? '· ' + data.context : (contextName ? '· ' + contextName : '');
+      document.getElementById('wt-backdrop').style.display = 'block';
+      document.getElementById('wt-modal').style.display = 'flex';
+      generateCommands();
+      setTimeout(() => document.getElementById('wt-name').focus(), 0);
+    }
+
+    function closeModal() {
+      document.getElementById('wt-backdrop').style.display = 'none';
+      document.getElementById('wt-modal').style.display = 'none';
+    }
+
+    function generateCommands() {
+      const data = MOCK[current.mode][current.env];
+      const workBranch = document.getElementById('wt-name').value.trim();
+      const result = document.getElementById('wt-result');
+      const commands = document.getElementById('wt-commands');
+      const summary = document.getElementById('wt-summary');
+      const omitted = document.getElementById('wt-omitted');
+      const copyBtn = document.getElementById('wt-copy');
+
+      if (!data) return;
+      if (!workBranch) {
+        result.style.display = 'block';
+        commands.textContent = '# Escribe el nombre del worktree (--work-branch) para generar los comandos.';
+        summary.textContent = '0 comandos generados.';
+        omitted.innerHTML = '';
+        copyBtn.disabled = true;
+        return;
+      }
+
+      const generated = [];
+      const skipped = [];
+      for (const row of data.rows) {
+        if (!row.branch) {
+          skipped.push(row);
+          continue;
+        }
+        const defaultBranch = row.defaultBranch || 'master';
+        generated.push(
+          'gaw-all "' + row.repo + '$" --default-branch ' + defaultBranch + ' --work-branch ' + workBranch + ' --release-branch ' + row.branch
+        );
+      }
+
+      result.style.display = 'block';
+      commands.textContent = generated.length ? generated.join('\n') : '# No hay repos con rama desplegada en este ambiente.';
+      summary.textContent = generated.length + ' comando' + (generated.length === 1 ? '' : 's') + ' generado' + (generated.length === 1 ? '' : 's') + ' de ' + data.rows.length + ' repo' + (data.rows.length === 1 ? '' : 's') + '.';
+      omitted.innerHTML = skipped.map((row) => {
+        const reason = row.reason ? ' (' + row.reason + ')' : '';
+        return '<li><strong>' + row.repo + '</strong>: sin rama desplegada en ' + data.env + reason + '.</li>';
+      }).join('');
+      copyBtn.disabled = generated.length === 0;
+      copyBtn.textContent = 'Copiar';
+    }
+
+    async function copyCommands() {
+      const text = document.getElementById('wt-commands').textContent || '';
+      const btn = document.getElementById('wt-copy');
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      btn.textContent = 'Copiado';
+      setTimeout(() => { btn.textContent = 'Copiar'; }, 1500);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // Abierto por defecto para que el mock muestre el caso principal.
+    openModal('QA', 'us-west-1', 'Flujo de reversas', 'flow');
+  </script>
+</body>
+
+</html>
