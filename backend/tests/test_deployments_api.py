@@ -150,6 +150,35 @@ def test_la_region_de_la_fila_viene_de_la_config_del_ambiente(monkeypatch):
     assert ecs_branch.environment_deployment("repo", "prod", PARAMETERS)["region"] == "us-west-2"
     assert ecs_branch.environment_deployment("repo", "qa", PARAMETERS)["region"] == "us-west-1"
 
+
+def test_la_version_se_lee_en_el_commit_desplegado(monkeypatch):
+    """La fila de un ambiente lleva la versión del proyecto en *su* commit.
+
+    Leerla de la punta de la rama diría la versión que todavía no se desplegó: un
+    ambiente puede ir una release atrás.
+    """
+    monkeypatch.setattr(
+        ecs_branch,
+        "pipeline_source",
+        lambda cfg, repo, pid: {"branch": "release/1.2", "commit": "abc1234"},
+    )
+    seen: dict[str, str] = {}
+
+    def _version(repo, ref, cfg, language="JAVA"):
+        seen["ref"] = ref
+        return "9.10.1"
+
+    monkeypatch.setattr(ecs_branch, "read_project_version", _version)
+
+    row = ecs_branch.environment_deployment(
+        "repo", "qa", PARAMETERS, cfg=_Cfg(env="qa", CIRCLECI_TOKEN="t")
+    )
+
+    assert row["status"] == "ok"
+    assert row["version"] == "9.10.1"
+    assert seen["ref"] == "abc1234"
+
+
 # --- el filtro de ambientes de la ruta -----------------------------------------
 
 

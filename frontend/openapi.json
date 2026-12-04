@@ -3329,6 +3329,17 @@
             ],
             "title": "Bitbucket Branch Url"
           },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
           "message": {
             "anyOf": [
               {

@@ -107,7 +107,7 @@ export class DeploymentsPage {
     return (data.environments ?? []).map((row) => ({
       env: row.env,
       region: row.region ?? null,
-      rows: [{ repo: data.repo, row, error: null, defaultBranch: data.default_branch ?? null, version: null }],
+      rows: [{ repo: data.repo, row, error: null, defaultBranch: data.default_branch ?? null, version: row.version ?? null }],
     }));
   });
 
@@ -658,7 +658,7 @@ export class DeploymentsPage {
             row,
             error: row ? null : 'Sin datos para este ambiente.',
             defaultBranch,
-            version: null,
+            version: row?.version ?? null,
           });
         });
       });

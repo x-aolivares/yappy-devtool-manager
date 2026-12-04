@@ -28,4 +28,5 @@ export interface DeploymentEnvInfo {
   task_definition_family?: (string | null);
   task_definition_revision?: (number | null);
   task_definition_url?: (string | null);
+  version?: (string | null);
 }

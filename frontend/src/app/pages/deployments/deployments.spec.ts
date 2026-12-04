@@ -43,6 +43,7 @@ const OK: DeploymentsBranchesResponse = {
       pipeline_id: 210,
       branch: 'feature/xyz',
       commit: 'abc1234',
+      version: '13.1.1',
       pipeline_url: 'https://app.circleci.com/pipelines/bb/bg-ti/repo/210',
       message: null,
     },
@@ -253,6 +254,7 @@ describe('DeploymentsPage', () => {
     const tablas = el.querySelectorAll('table.table--deploy');
     expect(tablas.length).toBe(2);
     expect(tablas[0].querySelector('tbody tr')!.textContent).toContain('feature/xyz');
+    expect(tablas[0].querySelector('tbody tr')!.textContent).toContain('13.1.1');
     // La región va en el título de la tabla, no como columna.
     const columnas = [...tablas[0].querySelectorAll('th')].map((th) => th.textContent);
     expect(columnas).toEqual(['Repositorio', 'Versión', 'Rama', 'Bitbucket', 'Task def', 'Pipeline']);

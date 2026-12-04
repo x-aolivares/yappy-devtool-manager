@@ -614,6 +614,7 @@ def environment_deployment(
         "task_definition_url": None,
         "service_url": None,
         "bitbucket_branch_url": None,
+        "version": None,
         "message": None,
     }
     try:
@@ -673,6 +674,14 @@ def environment_deployment(
     repository_url = source.pop("repository_url", None)
     row.update(status="ok", message=None, **source)
     branch = row.get("branch")
+    version_ref = row.get("commit") or branch
+    if version_ref:
+        # La versión que importa es la del commit desplegado, no la de la punta
+        # de la rama: un ambiente puede ir una release atrás. Si Bitbucket no
+        # responde, la fila sigue (version queda None) porque lo que se vino a
+        # mirar es la rama.
+        language = (repo_library_info(repo, cfg) or {}).get("language", "JAVA")
+        row["version"] = read_project_version(repo, str(version_ref), cfg, language)
     if branch:
         base = repository_url or f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}"
         commit = row.get("commit")

@@ -572,6 +572,11 @@ class DeploymentEnvInfo(BaseModel):
     task_definition_url: str | None = None
     service_url: str | None = None
     bitbucket_branch_url: str | None = None
+    version: str | None = None
+    """Versión del proyecto (`pom.xml`/`pyproject.toml`) en el commit desplegado.
+
+    Se resuelve con el commit de la fila, no con la punta de la rama: un ambiente
+    puede ir una release atrás."""
     message: str | None = None
 
 
