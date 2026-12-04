@@ -648,7 +648,7 @@ def test_deployment_report_library_fallback_on_404(monkeypatch):
         raise ecs_branch.DeploymentUnresolved("http_error", "https://x/.../parameters.json respondió 404 Not Found")
     monkeypatch.setattr(ecs_branch, "read_circleci_parameters", _boom)
     monkeypatch.setattr(ecs_branch, "repo_default_branch", lambda repo, cfg: "development")
-    monkeypatch.setattr(ecs_branch, "read_pom_version", lambda repo, branch, cfg: "9.10.1")
+    monkeypatch.setattr(ecs_branch, "read_project_version", lambda repo, branch, cfg, language="JAVA": "9.10.1")
     monkeypatch.setattr(ecs_branch, "read_branch_head_commit", lambda repo, branch, cfg: "abc123")
 
     report = ecs_branch.deployment_report("yappy-common-backend-library", ["qa"])
@@ -668,7 +668,7 @@ def test_deployment_report_library_fallback_on_missing_group(monkeypatch):
         raise ecs_branch.DeploymentUnresolved("bad_parameters", "El parameters.json no trae 'group_name'.")
     monkeypatch.setattr(ecs_branch, "read_circleci_parameters", _boom)
     monkeypatch.setattr(ecs_branch, "repo_default_branch", lambda repo, cfg: "development")
-    monkeypatch.setattr(ecs_branch, "read_pom_version", lambda repo, branch, cfg: "13.1.1")
+    monkeypatch.setattr(ecs_branch, "read_project_version", lambda repo, branch, cfg, language="JAVA": "13.1.1")
 
     report = ecs_branch.deployment_report("yappy-common-backend-parent", ["qa"])
 
@@ -700,3 +700,21 @@ def test_extract_pom_version_reads_project_version():
 
 def test_extract_pom_version_returns_none_when_missing():
     assert ecs_branch._extract_pom_version("<project></project>") is None
+
+
+def test_extract_pyproject_version_reads_version():
+    text = """[project]\nname='x'\nversion = \"1.2.3\"\n"""
+    assert ecs_branch._extract_pyproject_version(text) == "1.2.3"
+
+
+def test_configured_libraries_flattens_definitions():
+    cfg = _Cfg(BITBUCKET_SPECIAL_DEFINITIONS=json.dumps([
+        {"language": "JAVA", "default_branch": "development", "repositories": ["a-lib", "b-lib"]},
+        {"language": "PYTHON", "default_branch": "development", "repositories": ["c-lib"]},
+    ]))
+    libs = ecs_branch.configured_libraries(cfg)
+    assert libs == [
+        {"repo": "a-lib", "default_branch": "development", "language": "JAVA"},
+        {"repo": "b-lib", "default_branch": "development", "language": "JAVA"},
+        {"repo": "c-lib", "default_branch": "development", "language": "PYTHON"},
+    ]

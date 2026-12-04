@@ -51,9 +51,9 @@
   </div>
 
   <div class="section-divider">
-    @if (mode() === 'repo' || mode() === 'library') {
+    @if (mode() === 'repo') {
       <div class="field" style="margin-bottom:0">
-        <label class="field-label" for="repo">{{ mode() === 'library' ? 'Librería' : 'Repositorio' }}</label>
+        <label class="field-label" for="repo">Repositorio</label>
         <div class="field-row">
           <app-repo-picker
             [value]="repo()"
@@ -79,6 +79,16 @@
             No se pudieron listar los repositorios ({{ reposError() }}): el nombre se escribe a mano.
           }
         </p>
+      </div>
+    } @else if (mode() === 'library') {
+      <div class="field" style="margin-bottom:0">
+        <div class="field-label-row">
+          <span class="field-label">Librerías configuradas</span>
+          <span class="pill-actions">
+            <button type="button" class="linkish" (click)="loadLibraries()" [disabled]="librariesLoading()">Actualizar</button>
+          </span>
+        </div>
+        <p class="muted hint">Se leen desde <code>BITBUCKET_SPECIAL_DEFINITIONS</code> (env.base). Sin ambientes AWS / JFrog.</p>
       </div>
     } @else {
       <div class="field" style="margin-bottom:0">
@@ -152,7 +162,7 @@
   </app-notice-modal>
 }
 
-@if ((mode() === 'repo' || mode() === 'library') && result(); as data) {
+@if (mode() === 'repo' && result(); as data) {
   <div class="panel">
     <div class="section-title">
       <strong>{{ data.kind === 'library' ? data.repo : data.service_name }}</strong>
@@ -226,6 +236,76 @@
       <p class="muted">No hay ambientes de AWS en la configuración.</p>
     } @else {
       <ng-container *ngTemplateOutlet="envTables; context: { $implicit: repoGroups() }" />
+    }
+  </div>
+}
+
+@if (mode() === 'library') {
+  <div class="panel">
+    <div class="section-title">
+      <strong>Librerías</strong>
+      <span class="muted">{{ libraries().length }} configuradas</span>
+    </div>
+    @if (librariesLoading()) {
+      <p class="muted">Cargando librerías...</p>
+    } @else if (librariesError()) {
+      <p class="error">{{ librariesError() }}</p>
+    } @else if (!libraries().length) {
+      <p class="muted">No hay librerías configuradas en <code>BITBUCKET_SPECIAL_DEFINITIONS</code>.</p>
+    } @else {
+      <table class="table table--deploy">
+        <colgroup>
+          <col class="col-repo" />
+          <col class="col-branch" />
+          <col class="col-version" />
+          <col class="col-link" />
+          <col class="col-task" />
+          <col class="col-pipe" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Repositorio</th>
+            <th>Rama</th>
+            <th>Versión</th>
+            <th>Bitbucket</th>
+            <th>Task def</th>
+            <th>Pipeline</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of libraries(); track item.repo) {
+            <tr>
+              <td class="repo-cell"><span class="repo-name">{{ item.repo }}</span></td>
+              <td>
+                <code class="branch">{{ item.default_branch }}</code>
+                @if (item.language) { <div class="muted note">{{ item.language }}</div> }
+              </td>
+              <td>
+                @if (item.version) {
+                  <code class="branch">{{ item.version }}</code>
+                } @else {
+                  <span class="muted">—</span>
+                }
+                @if (item.error) { <div class="muted note">{{ item.error }}</div> }
+              </td>
+              <td>
+                @if (item.bitbucket_default_branch_url) {
+                  <a class="external-link" [href]="item.bitbucket_default_branch_url" target="_blank" rel="noopener noreferrer">
+                    Abrir rama
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
+                    </svg>
+                  </a>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td class="muted">—</td>
+              <td class="muted">—</td>
+            </tr>
+          }
+        </tbody>
+      </table>
     }
   </div>
 }

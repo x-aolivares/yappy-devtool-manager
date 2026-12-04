@@ -1060,6 +1060,28 @@
         }
       }
     },
+    "/api/deployments/libraries": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Api Deployment Libraries",
+        "description": "Librerías configuradas en BITBUCKET_SPECIAL_DEFINITIONS, con versión y HEAD.",
+        "operationId": "list_deployment_libraries",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentLibrariesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/deployments/branches": {
       "post": {
         "tags": [
@@ -3402,6 +3424,106 @@
         ],
         "title": "DeploymentFlowsResponse"
       },
+      "DeploymentLibrariesResponse": {
+        "properties": {
+          "libraries": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentLibraryInfo"
+            },
+            "type": "array",
+            "title": "Libraries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "libraries"
+        ],
+        "title": "DeploymentLibrariesResponse"
+      },
+      "DeploymentLibraryInfo": {
+        "properties": {
+          "repo": {
+            "type": "string",
+            "title": "Repo"
+          },
+          "default_branch": {
+            "type": "string",
+            "title": "Default Branch"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "version_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Source"
+          },
+          "default_branch_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Branch Commit"
+          },
+          "bitbucket_default_branch_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bitbucket Default Branch Url"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repo",
+          "default_branch"
+        ],
+        "title": "DeploymentLibraryInfo"
+      },
       "DeploymentReposResponse": {
         "properties": {
           "workspace": {
@@ -3586,6 +3708,17 @@
               }
             ],
             "title": "Version Source"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "environments": {
             "items": {

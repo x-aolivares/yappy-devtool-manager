@@ -6,6 +6,7 @@ import {
   deleteDeploymentFlowApiDeploymentsFlowsFlowIdDelete,
   listDeploymentBranches,
   listDeploymentFlowsApiDeploymentsFlowsGet,
+  listDeploymentLibraries,
   listDeploymentRepos,
   updateDeploymentFlowApiDeploymentsFlowsFlowIdPut,
 } from '../../api-gen/functions';
@@ -13,6 +14,7 @@ import {
   DeploymentFlow,
   DeploymentFlowUpsert,
   DeploymentFlowsResponse,
+  DeploymentLibrariesResponse,
   DeploymentReposResponse,
   DeploymentsBranchesRequest,
   DeploymentsBranchesResponse,
@@ -57,6 +59,10 @@ export class DeploymentService {
       { body: { repo, envs: envs ?? null } as DeploymentsBranchesRequest },
       abortCtx(signal),
     );
+  }
+
+  libraries(signal?: AbortSignal): Promise<DeploymentLibrariesResponse> {
+    return this.api.invoke(listDeploymentLibraries, {}, abortCtx(signal));
   }
 
   /**

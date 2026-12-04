@@ -587,6 +587,7 @@ class DeploymentsBranchesResponse(BaseModel):
     bitbucket_default_branch_url: str | None = None
     version: str | None = None
     version_source: str | None = None
+    language: str | None = None
     environments: list[DeploymentEnvInfo] = []
 
 
@@ -620,6 +621,21 @@ class DeploymentFlow(BaseModel):
 class DeploymentFlowUpsert(BaseModel):
     name: str = Field(..., min_length=1)
     repos: list[str] = Field(..., min_length=2)
+
+
+class DeploymentLibraryInfo(BaseModel):
+    repo: str
+    default_branch: str
+    language: str | None = None
+    version: str | None = None
+    version_source: str | None = None
+    default_branch_commit: str | None = None
+    bitbucket_default_branch_url: str | None = None
+    error: str | None = None
+
+
+class DeploymentLibrariesResponse(BaseModel):
+    libraries: list[DeploymentLibraryInfo]
 
 
 class DeploymentFlowsResponse(BaseModel):

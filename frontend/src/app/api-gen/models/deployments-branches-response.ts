@@ -10,6 +10,7 @@ export interface DeploymentsBranchesResponse {
   environments?: Array<DeploymentEnvInfo>;
   group_name?: (string | null);
   kind?: 'ecs' | 'library';
+  language?: (string | null);
   repo: string;
   service_name?: (string | null);
   task_definition_type?: (string | null);

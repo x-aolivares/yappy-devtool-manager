@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, HTTPException
 
@@ -15,12 +16,47 @@ from ..schemas import (
     DeploymentFlow,
     DeploymentFlowUpsert,
     DeploymentFlowsResponse,
+    DeploymentLibrariesResponse,
     DeploymentReposResponse,
     DeploymentsBranchesRequest,
     DeploymentsBranchesResponse,
 )
 
 router = APIRouter(tags=["deployments"])
+
+
+@router.get(
+    "/api/deployments/libraries",
+    operation_id="list_deployment_libraries",
+    response_model=DeploymentLibrariesResponse,
+)
+def api_deployment_libraries():
+    """Librerías configuradas en BITBUCKET_SPECIAL_DEFINITIONS, con versión y HEAD."""
+    cfg = Config()
+    items = ecs_branch.configured_libraries(cfg)
+    if not items:
+        return {"libraries": []}
+
+    def _one(item: dict) -> dict:
+        try:
+            return ecs_branch.resolve_library(
+                item["repo"], item["default_branch"], item.get("language", "JAVA"), cfg
+            )
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "repo": item["repo"],
+                "default_branch": item.get("default_branch", "master"),
+                "language": item.get("language", "JAVA"),
+                "version": None,
+                "version_source": None,
+                "default_branch_commit": None,
+                "bitbucket_default_branch_url": None,
+                "error": str(exc),
+            }
+
+    with ThreadPoolExecutor(max_workers=min(len(items), 8)) as pool:
+        rows = list(pool.map(_one, items))
+    return {"libraries": rows}
 
 logger = logging.getLogger(__name__)
 

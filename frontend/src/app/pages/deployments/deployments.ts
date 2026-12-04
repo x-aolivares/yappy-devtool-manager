@@ -4,6 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   DeploymentFlow,
   DeploymentFlowUpsert,
+  DeploymentLibraryInfo,
   DeploymentsBranchesResponse,
   DeploymentEnvInfo,
   EnvironmentInfo,
@@ -145,6 +146,10 @@ export class DeploymentsPage {
     inject(DestroyRef).onDestroy(() => this.slot.cancel());
   }
 
+  libraries = signal<DeploymentLibraryInfo[]>([]);
+  librariesLoading = signal(false);
+  librariesError = signal('');
+
   setMode(mode: DeploymentMode): void {
     this.mode.set(mode);
     this.error.set('');
@@ -152,6 +157,9 @@ export class DeploymentsPage {
     this.flowError.set('');
     if (mode === 'flow' && this.flows().length === 0 && !this.modalOpen()) {
       this.openCreateFlow(true);
+    }
+    if (mode === 'library' && this.libraries().length === 0 && !this.librariesLoading()) {
+      this.loadLibraries();
     }
   }
 
@@ -357,6 +365,23 @@ export class DeploymentsPage {
 
   closeFailure(): void {
     this.failure.set(null);
+  }
+
+  async loadLibraries(): Promise<void> {
+    this.librariesLoading.set(true);
+    this.librariesError.set('');
+    const signal = this.slot.begin();
+    try {
+      const res = await this.api.libraries(signal);
+      if (!this.slot.finish(signal)) return;
+      this.librariesLoading.set(false);
+      this.libraries.set(res.libraries ?? []);
+    } catch (err) {
+      if (!this.slot.finish(signal)) return;
+      this.librariesLoading.set(false);
+      if (isCancellation(err)) return;
+      this.librariesError.set(toApiError(err).message);
+    }
   }
 
   // --- Flows ---------------------------------------------------------------

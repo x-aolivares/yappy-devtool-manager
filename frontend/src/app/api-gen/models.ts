@@ -20,6 +20,8 @@ export type { DeploymentEnvInfo } from './models/deployment-env-info';
 export type { DeploymentFlow } from './models/deployment-flow';
 export type { DeploymentFlowsResponse } from './models/deployment-flows-response';
 export type { DeploymentFlowUpsert } from './models/deployment-flow-upsert';
+export type { DeploymentLibrariesResponse } from './models/deployment-libraries-response';
+export type { DeploymentLibraryInfo } from './models/deployment-library-info';
 export type { DeploymentReposResponse } from './models/deployment-repos-response';
 export type { DeploymentsBranchesRequest } from './models/deployments-branches-request';
 export type { DeploymentsBranchesResponse } from './models/deployments-branches-response';

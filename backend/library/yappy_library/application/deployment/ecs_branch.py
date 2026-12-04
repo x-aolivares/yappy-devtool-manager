@@ -137,6 +137,41 @@ def read_circleci_parameters(repo: str, cfg) -> dict:
     return parameters
 
 
+def _special_definitions(cfg) -> list[dict]:
+    raw = (cfg.get("BITBUCKET_SPECIAL_DEFINITIONS") or "").strip()
+    if not raw:
+        return []
+    try:
+        definitions = json.loads(raw)
+    except Exception:
+        return []
+    return [d for d in definitions if isinstance(d, dict)]
+
+
+def configured_libraries(cfg) -> list[dict]:
+    """Lista plana de librerías configuradas en BITBUCKET_SPECIAL_DEFINITIONS."""
+    out: list[dict] = []
+    for item in _special_definitions(cfg):
+        branch = item.get("default_branch")
+        if not isinstance(branch, str) or not branch:
+            branch = "master"
+        language = str(item.get("language") or "JAVA").upper()
+        repos = item.get("repositories")
+        if not isinstance(repos, list):
+            continue
+        for repo in repos:
+            if isinstance(repo, str) and repo:
+                out.append({"repo": repo, "default_branch": branch, "language": language})
+    return out
+
+
+def repo_library_info(repo: str, cfg) -> dict | None:
+    for item in configured_libraries(cfg):
+        if item["repo"] == repo:
+            return item
+    return None
+
+
 def repo_default_branch(repo: str, cfg) -> str:
     """Rama base por defecto para worktrees/comandos.
 
@@ -145,22 +180,9 @@ def repo_default_branch(repo: str, cfg) -> str:
     de `mainbranch.name` (que puede ser `development`) cuando la convención real
     del repo es otra.
     """
-    raw = (cfg.get("BITBUCKET_SPECIAL_DEFINITIONS") or "").strip()
-    if not raw:
-        return "master"
-    try:
-        definitions = json.loads(raw)
-    except Exception:
-        return "master"
-    if not isinstance(definitions, list):
-        return "master"
-    for item in definitions:
-        if not isinstance(item, dict):
-            continue
-        branch = item.get("default_branch")
-        repos = item.get("repositories")
-        if isinstance(branch, str) and branch and isinstance(repos, list) and repo in repos:
-            return branch
+    info = repo_library_info(repo, cfg)
+    if info:
+        return info["default_branch"]
     return "master"
 
 
@@ -181,18 +203,23 @@ def _extract_pom_version(pom_xml: str) -> str | None:
     return None
 
 
-def read_pom_version(repo: str, branch: str, cfg) -> str | None:
-    """Lee la versión del pom.xml del repo en la rama dada (Bitbucket)."""
+def _extract_pyproject_version(text: str) -> str | None:
+    """MVP: extrae version = "x.y.z" de pyproject.toml."""
+    m = re.search(r'(?m)^\s*version\s*=\s*["\']([^"\']+)["\']\s*$', text)
+    return m.group(1).strip() if m else None
+
+
+def _read_text_file(repo: str, branch: str, cfg, path: str) -> str | None:
     workspace = bitbucket_workspace(cfg)
     token = cfg.get("BITBUCKET_TOKEN")
     if not token:
         return None
     url = (
         f"{BITBUCKET_API}/repositories/{workspace}/{repo}/src/"
-        f"{urllib.parse.quote(branch, safe='/')}/pom.xml"
+        f"{urllib.parse.quote(branch, safe='/')}/{urllib.parse.quote(path, safe='/')}"
     )
     try:
-        body = _http_get(
+        return _http_get(
             url,
             {
                 "Authorization": f"Bearer {token.strip()}",
@@ -201,7 +228,45 @@ def read_pom_version(repo: str, branch: str, cfg) -> str | None:
         )
     except DeploymentUnresolved:
         return None
-    return _extract_pom_version(body)
+
+
+def read_project_version(repo: str, branch: str, cfg, language: str = "JAVA") -> str | None:
+    """Lee la versión del proyecto según lenguaje (MVP: JAVA=pom.xml, PYTHON=pyproject.toml)."""
+    lang = (language or "JAVA").upper()
+    if lang == "PYTHON":
+        body = _read_text_file(repo, branch, cfg, "pyproject.toml")
+        return _extract_pyproject_version(body) if body else None
+    body = _read_text_file(repo, branch, cfg, "pom.xml")
+    return _extract_pom_version(body) if body else None
+
+
+def read_pom_version(repo: str, branch: str, cfg) -> str | None:
+    """Compat: lee versión de pom.xml."""
+    return read_project_version(repo, branch, cfg, "JAVA")
+
+
+def resolve_library(repo: str, default_branch: str, language: str, cfg) -> dict:
+    """Resuelve versión y HEAD commit de una librería configurada."""
+    version = read_project_version(repo, default_branch, cfg, language)
+    commit = read_branch_head_commit(repo, default_branch, cfg)
+    base = f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}"
+    if commit:
+        at = urllib.parse.quote(default_branch, safe="")
+        bitbucket_url = f"{base}/src/{commit}/?at={at}"
+    else:
+        encoded_branch = urllib.parse.quote(default_branch, safe="/")
+        bitbucket_url = f"{base}/src/{encoded_branch}/"
+    source_file = "pyproject.toml" if str(language).upper() == "PYTHON" else "pom.xml"
+    return {
+        "repo": repo,
+        "default_branch": default_branch,
+        "language": str(language).upper(),
+        "version": version,
+        "version_source": f"{source_file} ({default_branch})" if version else None,
+        "default_branch_commit": commit,
+        "bitbucket_default_branch_url": bitbucket_url,
+        "error": None,
+    }
 
 
 def read_branch_head_commit(repo: str, branch: str, cfg) -> str | None:
@@ -644,7 +709,9 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
     except DeploymentUnresolved as exc:
         if not _is_library_parameters_error(exc):
             raise
-        version = read_pom_version(repo, default_branch, cfg)
+        info = repo_library_info(repo, cfg)
+        language = (info or {}).get("language", "JAVA")
+        version = read_project_version(repo, default_branch, cfg, language)
         commit = read_branch_head_commit(repo, default_branch, cfg)
         base = f"https://bitbucket.org/{bitbucket_workspace(cfg)}/{repo}"
         if commit:
@@ -653,6 +720,7 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
         else:
             encoded_branch = urllib.parse.quote(default_branch, safe="/")
             bitbucket_url = f"{base}/src/{encoded_branch}/"
+        source_file = "pyproject.toml" if str(language).upper() == "PYTHON" else "pom.xml"
         return {
             "repo": repo,
             "kind": "library",
@@ -664,7 +732,8 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
             "default_branch_commit": commit,
             "bitbucket_default_branch_url": bitbucket_url,
             "version": version,
-            "version_source": f"pom.xml ({default_branch})" if version else None,
+            "version_source": f"{source_file} ({default_branch})" if version else None,
+            "language": str(language).upper(),
             "environments": [],
         }
 
@@ -695,5 +764,6 @@ def deployment_report(repo: str, envs: list[str]) -> dict:
         "bitbucket_default_branch_url": None,
         "version": None,
         "version_source": None,
+        "language": None,
         "environments": rows,
     }
