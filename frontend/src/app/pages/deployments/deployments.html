@@ -172,7 +172,7 @@
           <span class="muted">No se pudo leer la versión del pom.xml en la rama por defecto.</span>
         }
       </div>
-    } @else if (!data.environments.length) {
+    } @else if (!(data.environments?.length)) {
       <p class="muted">No hay ambientes de AWS en la configuración.</p>
     } @else {
       <ng-container *ngTemplateOutlet="envTables; context: { $implicit: repoGroups() }" />

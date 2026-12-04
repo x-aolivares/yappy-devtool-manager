@@ -88,7 +88,7 @@ export class DeploymentsPage {
   repoGroups = computed<FlowEnvGroup[]>(() => {
     const data = this.result();
     if (!data) return [];
-    return data.environments.map((row) => ({
+    return (data.environments ?? []).map((row) => ({
       env: row.env,
       region: row.region ?? null,
       rows: [{ repo: data.repo, row, error: null, defaultBranch: data.default_branch ?? null }],
@@ -555,7 +555,7 @@ export class DeploymentsPage {
         selected.forEach((env) => {
           const g = byEnv.get(env);
           if (!g) return;
-          const row = res.environments.find((e) => e.env === env) ?? null;
+          const row = (res.environments ?? []).find((e) => e.env === env) ?? null;
           if (row?.region && !g.region) g.region = row.region;
           g.rows.push({
             repo,
