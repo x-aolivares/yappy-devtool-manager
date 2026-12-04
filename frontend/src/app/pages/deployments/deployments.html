@@ -245,6 +245,9 @@
     <div class="section-title">
       <strong>Librerías</strong>
       <span class="muted">{{ libraries().length }} configuradas</span>
+      <span class="env-title-actions">
+        <button type="button" class="secondary sm" (click)="openLibraryWorktreeModal()" [disabled]="!libraries().length">Generar worktree...</button>
+      </span>
     </div>
     @if (librariesLoading()) {
       <p class="muted">Cargando librerías...</p>

@@ -318,6 +318,34 @@ export class DeploymentsPage {
     this.worktreeModalOpen.set(true);
   }
 
+  openLibraryWorktreeModal(): void {
+    const rows = this.libraries().map((lib) => ({
+      repo: lib.repo,
+      row: lib.error ? null : ({
+        env: 'library',
+        region: null,
+        image: null,
+        status: 'ok',
+        branch: lib.default_branch ?? null,
+        commit: lib.default_branch_commit ?? null,
+        bitbucket_branch_url: lib.bitbucket_default_branch_url ?? null,
+        pipeline_id: null,
+        commit_subject: null,
+        tag: null,
+        source_pipeline_id: null,
+        branch_from_pipeline: null,
+        pipeline_url: null,
+        task_definition_url: null,
+        service_url: null,
+        message: null,
+      } as DeploymentEnvInfo),
+      error: lib.error ?? null,
+      defaultBranch: lib.default_branch ?? null,
+      version: lib.version ?? null,
+    }));
+    this.openWorktreeModal('librerías', null, rows as any, '');
+  }
+
   closeWorktreeModal(): void {
     this.worktreeModalOpen.set(false);
   }
